@@ -1,7 +1,7 @@
 {
  "asOf": "2026-12-29",
- "generatedAt": "2026-12-29T13:59:19+07:00",
- "rows": 11943,
- "amount": 150968855.38,
- "source": "github-actions"
+ "generatedAt": "2026-12-29T15:08:25+07:00",
+ "rows": 11922,
+ "amount": 150085490.68,
+ "source": "server"
 }
