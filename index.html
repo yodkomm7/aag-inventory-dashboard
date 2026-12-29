@@ -105,7 +105,7 @@ button { cursor: pointer; }
 .nav-link span { font-weight: 400; opacity: .8; }
 .nav-link:hover { background: var(--accent-soft); color: var(--accent-strong); }
 .nav-link.active { background: var(--accent); color: var(--on-accent); }
-.stock-view .header .year-filter { display: none; }
+.stock-view .header .year-filter, .stock-view .header .asof { display: none; }
 @media (max-width: 760px) {
   .header-in { padding-block: 10px; gap: 8px 12px; }
   .subtitle { display: none; }
@@ -562,7 +562,7 @@ tbody tr.stock-empty:hover { background: none; }
         <select id="stockCat" onchange="applyStockFilter()"><option value="">ทุกประเภท</option></select>
       </div>
       <div class="field">
-        <label for="stockMonth">เดือน</label>
+        <label for="stockMonth">ข้อมูล ณ</label>
         <select id="stockMonth" onchange="loadStockMonth(this.value)"></select>
       </div>
       <div class="field">
@@ -609,6 +609,7 @@ const skuUrl = k => 'sku/' + k + '.json.gz';
 const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TAB_HASH = {loc:'location', cat:'category', pivot:'pivot', stock:'stock'};
 let lastDashTab = 'loc';
+const skuVer = {};   // cache-buster per sku file (set for the daily 'latest' snapshot)
 function applyChartTheme() {
   if (typeof Chart === 'undefined') return;
   Chart.defaults.color = cssv('--muted');
@@ -1390,7 +1391,7 @@ const skuCache = {};
 async function fetchSKU(monthKey) {
   if(skuCache[monthKey]) return skuCache[monthKey];
   try {
-    const resp = await fetch(skuUrl(monthKey));
+    const resp = await fetch(skuUrl(monthKey) + (skuVer[monthKey] ? '?v=' + encodeURIComponent(skuVer[monthKey]) : ''));
     if(!resp.ok) return null;
     // Decompress gzip using DecompressionStream API
     const buf = new Uint8Array(await resp.arrayBuffer());
@@ -1603,7 +1604,14 @@ renderTop5Items();
 const CODE_TO_LOC = Object.fromEntries(Object.entries(LOC_NAME_TO_CODE).map(([n, c]) => [c, n]));
 const CAT_NAME = Object.fromEntries(CAT_DATA.map(c => [c.code, c.name.replace(' *ใหม่ Jun', '')]));
 const STOCK_PAGE = 300;
-const stock = { started: false, month: null, rows: [], view: [], sort: { key: 'amt', dir: -1 }, group: false, limit: STOCK_PAGE, timer: null };
+const stock = { latest: null, started: false, month: null, rows: [], view: [], sort: { key: 'amt', dir: -1 }, group: false, limit: STOCK_PAGE, timer: null };
+const TH_MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const thaiDate = iso => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${TH_MON[m - 1]} ${y}`; };
+// 'latest' = the daily snapshot (sku/latest.json.gz, described by sku/latest_meta.json); other keys are month-end files
+const stockLabel = k => k === 'latest' && stock.latest ? `ล่าสุด · ${thaiDate(stock.latest.asOf)}` : (KEY_TO_MONTH[k] || k);
+const stockAsOfText = k => k === 'latest' && stock.latest
+  ? `ณ ${thaiDate(stock.latest.asOf)}` + (stock.latest.generatedAt ? ` (ดึงจาก ERP เวลา ${stock.latest.generatedAt.slice(11, 16)} น.)` : '')
+  : `ณ สิ้นเดือน ${KEY_TO_MONTH[k] || k}`;
 const fmtQty = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const locLabelOf = code => { const n = CODE_TO_LOC[code] || code; return n.startsWith(code) ? n : `${n} (${code})`; };
 
@@ -1613,10 +1621,13 @@ async function initStock() {
   stockMessage('กำลังตรวจสอบเดือนที่มีข้อมูล…');
   // which months have an item-level file? (the newest month is always offered)
   const keys = MONTHS.map(m => MONTH_TO_KEY[m]).reverse();
+  const metaP = fetch(skuUrl('latest_meta').replace(/\.json(\.gz)?$/, '.json'), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
   const ok = await Promise.all(keys.map(k => fetch(skuUrl(k), { method: 'HEAD' }).then(r => r.ok).catch(() => false)));
   let avail = keys.filter((k, i) => ok[i]);
   if (!avail.length) avail = [keys[0]];
-  document.getElementById('stockMonth').innerHTML = avail.map(k => `<option value="${k}">${KEY_TO_MONTH[k]}</option>`).join('');
+  const meta = await metaP;
+  if (meta && /^\d{4}-\d{2}-\d{2}$/.test(meta.asOf || '')) { stock.latest = meta; skuVer.latest = meta.generatedAt || meta.asOf; avail.unshift('latest'); }
+  document.getElementById('stockMonth').innerHTML = avail.map(k => `<option value="${k}">${escH(stockLabel(k))}${k === 'latest' ? '' : ' (สิ้นเดือน)'}</option>`).join('');
   loadStockMonth(avail[0]);
 }
 
@@ -1627,7 +1638,7 @@ async function loadStockMonth(key) {
   renderStockStats();
   const data = await fetchSKU(key);
   if (stock.month !== key) return;               // a newer selection won the race
-  if (!data) { stockMessage(`ไม่พบข้อมูลรายการสินค้าของ ${KEY_TO_MONTH[key] || key}`); return; }
+  if (!data) { stockMessage(`ไม่พบข้อมูลรายการสินค้าของ ${stockLabel(key)}`); return; }
   stock.rows = data.map(r => {
     const code = r[3] || '', name = r[4] || '', cat = (r[1] || '').slice(0, 5);
     return { loc: r[0], cat, catName: r[2] || '', code, name, unit: r[5] || '', qty: r[6] || 0, amt: r[7] || 0, hay: (code + ' ' + name).toLowerCase() };
@@ -1643,7 +1654,7 @@ async function loadStockMonth(key) {
   catSel.innerHTML = `<option value="">ทุกประเภท (${Object.keys(catCount).length})</option>` + Object.keys(catCount).sort().map(c => `<option value="${escH(c)}">${escH(c)} — ${escH(CAT_NAME[c] || catFallback[c] || c)} · ${catCount[c].toLocaleString('en-US')}</option>`).join('');
   if ([...locSel.options].some(o => o.value === keepLoc)) locSel.value = keepLoc;
   if ([...catSel.options].some(o => o.value === keepCat)) catSel.value = keepCat;
-  document.getElementById('stockAsOf').textContent = `รวมทุกคลัง · ข้อมูล ณ สิ้นเดือน ${KEY_TO_MONTH[key] || key}`;
+  document.getElementById('stockAsOf').textContent = `รวมทุกคลัง · ข้อมูล ${stockAsOfText(key)}`;
   applyStockFilter();
 }
 
@@ -1756,7 +1767,7 @@ function exportStock() {
   const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = [{ wch: 24 }, { wch: 52 }, { wch: 12 }, { wch: 34 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, ws, 'Stock on-hand');
-  XLSX.writeFile(wb, `StockOnhand_${stock.month}.xlsx`);
+  XLSX.writeFile(wb, `StockOnhand_${stock.month === 'latest' && stock.latest ? stock.latest.asOf : stock.month}.xlsx`);
 }
 
 // re-colour charts when the theme flips
