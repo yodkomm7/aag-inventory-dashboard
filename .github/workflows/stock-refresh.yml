@@ -1,0 +1,78 @@
+name: Stock data refresh
+
+# Daily: latest stock on hand. On the first run of a month: last month's month-end figures.
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   ERP_BASE_URL, ERP_USERNAME, ERP_PASSWORD   (a dedicated read-only ERP account)
+
+on:
+  schedule:
+    - cron: '47 1 * * *'        # 08:47 Asia/Bangkok
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stock-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the ERP secrets exist
+        id: cfg
+        env:
+          ERP_BASE_URL: ${{ secrets.ERP_BASE_URL }}
+          ERP_USERNAME: ${{ secrets.ERP_USERNAME }}
+          ERP_PASSWORD: ${{ secrets.ERP_PASSWORD }}
+        run: |
+          if [ -n "$ERP_BASE_URL" ] && [ -n "$ERP_USERNAME" ] && [ -n "$ERP_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ERP secrets are not set yet - nothing was refreshed."
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        if: steps.cfg.outputs.ready == 'true'
+        run: pip install --quiet requests openpyxl
+
+      - name: Export from ERP and build data files
+        id: build
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          ERP_BASE_URL: ${{ secrets.ERP_BASE_URL }}
+          ERP_USERNAME: ${{ secrets.ERP_USERNAME }}
+          ERP_PASSWORD: ${{ secrets.ERP_PASSWORD }}
+        run: |
+          set +e
+          python tools/erp_stock_update.py
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Commit what changed
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sku index.html
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Stock data refresh $(TZ=Asia/Bangkok date +%Y-%m-%d)"
+            git push
+          fi
+
+      - name: Fail the run if a part was stopped
+        if: steps.cfg.outputs.ready == 'true' && steps.build.outputs.code != '0'
+        run: |
+          echo "::error::A part of the refresh was stopped - see the log of the build step."
+          exit 1
