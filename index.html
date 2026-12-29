@@ -3,359 +3,538 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AAG Corporation — Inventory Dashboard 2025–2026</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<title>AAG Corporation — Inventory Dashboard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f0f2f5; color: #1a1a2e; font-size: 15px; }
-  .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: white; padding: 22px 32px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 12px rgba(0,0,0,.3); }
-  .header h1 { font-size: 1.5rem; font-weight: 600; }
-  .header .subtitle { font-size: 0.9rem; opacity: .7; margin-top: 3px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; padding: 24px 32px 0; }
-  .card { background: white; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 6px rgba(0,0,0,.08); border-left: 4px solid #4f46e5; cursor: pointer; transition: all .18s; position: relative; }
-  .card:hover { box-shadow: 0 4px 18px rgba(0,0,0,.13); transform: translateY(-1px); }
-  .card.active-filter { outline: 2.5px solid #4f46e5; box-shadow: 0 4px 20px rgba(79,70,229,.2); }
-  .card.green { border-left-color: #10b981; } .card.green.active-filter { outline-color: #10b981; box-shadow: 0 4px 20px rgba(16,185,129,.2); }
-  .card.red { border-left-color: #ef4444; } .card.red.active-filter { outline-color: #ef4444; box-shadow: 0 4px 20px rgba(239,68,68,.2); }
-  .card.blue { border-left-color: #3b82f6; } .card.blue.active-filter { outline-color: #3b82f6; }
-  .card.purple { border-left-color: #8b5cf6; } .card.purple.active-filter { outline-color: #8b5cf6; }
-  .card-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
-  .card-badge { font-size: 0.72rem; background: #f3f4f6; color: #374151; padding: 1px 7px; border-radius: 99px; font-weight: 600; }
-  .card-value { font-size: 1.55rem; font-weight: 700; color: #1a1a2e; line-height: 1.1; margin-bottom: 6px; }
-  .card-sub { font-size: 0.82rem; color: #9ca3af; margin-bottom: 10px; }
-  .card-rows { border-top: 1px solid #f3f4f6; margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-  .card-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: #374151; gap: 6px; }
-  .card-row-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; color: #6b7280; }
-  .card-row-val { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .card-hint { font-size: 0.7rem; color: #c4b5fd; margin-top: 8px; text-align: right; }
-  .filter-bar { display: none; padding: 8px 32px; background: #eef2ff; border-bottom: 1px solid #c7d2fe; font-size: 0.88rem; color: #4f46e5; align-items: center; gap: 10px; }
-  .filter-bar.show { display: flex; }
-  .filter-bar button { background: #4f46e5; color: white; border: none; border-radius: 6px; padding: 4px 12px; font-size: 0.82rem; cursor: pointer; }
-  .section { padding: 24px 32px; }
-  .section-title { font-size: 1.05rem; font-weight: 600; color: #374151; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-  .section-title::before { content: ''; display: block; width: 4px; height: 18px; background: #4f46e5; border-radius: 2px; }
-  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .chart-box { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
-  .chart-box h3 { font-size: 0.95rem; color: #6b7280; margin-bottom: 14px; font-weight: 500; }
-  .chart-box canvas { max-height: 280px; }
-  /* Main nav tabs */
-  .main-tabs { display: flex; gap: 0; padding: 0 32px; border-bottom: 2px solid #e5e7eb; margin-top: 16px; }
-  .main-tab { padding: 14px 28px; font-size: 1rem; font-weight: 500; cursor: pointer; border-bottom: 3px solid transparent; color: #6b7280; transition: all .15s; margin-bottom: -2px; }
-  .main-tab.active { color: #4f46e5; border-bottom-color: #4f46e5; }
-  .tab-content { display: none; } .tab-content.active { display: block; }
-  /* Table */
-  .table-wrap { background: white; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.08); overflow: hidden; }
-  .table-controls { padding: 16px 20px; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .table-controls label { font-size: 0.9rem; color: #6b7280; }
-  .table-controls select, .table-controls input { border: 1px solid #e5e7eb; border-radius: 6px; padding: 7px 12px; font-size: 0.9rem; color: #374151; outline: none; }
-  .tab-btns { display: flex; gap: 6px; }
-  .tab-btn { padding: 7px 16px; border-radius: 6px; border: 1px solid #e5e7eb; background: white; font-size: 0.88rem; cursor: pointer; color: #6b7280; transition: all .15s; }
-  .tab-btn.active { background: #4f46e5; color: white; border-color: #4f46e5; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
-  thead th { background: #f9fafb; padding: 12px 16px; text-align: left; font-weight: 600; color: #374151; border-bottom: 2px solid #e5e7eb; white-space: nowrap; font-size: 0.9rem; }
-  thead th.num { text-align: right; }
-  tbody tr { border-bottom: 1px solid #f3f4f6; transition: background .1s; }
-  tbody tr:hover { background: #f8f9ff; }
-  tbody td { padding: 12px 16px; vertical-align: middle; }
-  td.loc { font-weight: 500; color: #1a1a2e; max-width: 280px; }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  td.diff-pos { text-align: right; color: #ef4444; font-weight: 600; }
-  td.diff-neg { text-align: right; color: #10b981; font-weight: 600; }
-  .badge { display: inline-flex; align-items: center; gap: 3px; font-size: 0.82rem; padding: 3px 9px; border-radius: 99px; font-weight: 600; }
-  .badge.up { background: #fee2e2; color: #991b1b; } .badge.down { background: #d1fae5; color: #065f46; } .badge.flat { background: #f3f4f6; color: #6b7280; }
-  .loc-selector { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-  .loc-chip { padding: 5px 14px; border-radius: 99px; border: 1px solid #e5e7eb; font-size: 0.85rem; cursor: pointer; background: white; color: #6b7280; transition: all .15s; }
-  .loc-chip.active { border-color: #4f46e5; background: #4f46e5; color: white; }
-  .code-tag { font-size: 0.78rem; background: #f3f4f6; color: #6b7280; padding: 2px 6px; border-radius: 4px; font-family: monospace; margin-left: 4px; }
-  @media (max-width: 768px) { .cards,.section { padding: 16px; } .chart-grid { grid-template-columns: 1fr; } .main-tabs { padding: 0 16px; } }
-  /* ====== PIVOT BUILDER ====== */
-  .pivot-builder { padding: 20px 32px; }
-  .pivot-toolbar { background: white; border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 6px rgba(0,0,0,.08); margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
-  .dim-box { display: flex; flex-direction: column; gap: 8px; min-width: 160px; }
-  .dim-label { font-size: 0.82rem; text-transform: uppercase; letter-spacing: .06em; color: #9ca3af; font-weight: 600; }
-  .dim-btns { display: flex; flex-wrap: wrap; gap: 6px; }
-  .dim-btn { padding: 7px 14px; border-radius: 6px; border: 1.5px solid #e5e7eb; background: white; font-size: 0.88rem; cursor: pointer; color: #6b7280; transition: all .15s; white-space: nowrap; }
-  .dim-btn.active { background: #4f46e5; color: white; border-color: #4f46e5; }
-  .dim-btn:hover:not(.active) { border-color: #a5b4fc; color: #4f46e5; }
-  .pivot-sep { width: 1px; background: #f3f4f6; align-self: stretch; }
-  .pivot-wrap { background: white; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.08); overflow: hidden; }
-  .pivot-table-scroll { overflow-x: auto; }
-  .pivot-table { border-collapse: collapse; font-size: 0.93rem; min-width: 100%; }
-  .pivot-table th { background: #f9fafb; padding: 12px 18px; border-bottom: 2px solid #e5e7eb; border-right: 1px solid #f3f4f6; font-weight: 600; color: #374151; white-space: nowrap; text-align: center; font-size: 0.9rem; }
-  .pivot-table th.row-header { text-align: left; min-width: 260px; }
-  .pivot-table td { padding: 11px 18px; border-bottom: 1px solid #f3f4f6; border-right: 1px solid #f3f4f6; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; position: relative; }
-  .pivot-table td.row-label { text-align: left; font-weight: 500; color: #1a1a2e; cursor: pointer; }
-  .pivot-table td.row-label:hover { color: #4f46e5; text-decoration: underline; }
-  .pivot-table tr.total-row td { background: #f1f5ff; font-weight: 700; border-top: 2px solid #c7d2fe; }
-  .pivot-table tr.total-row td.row-label { color: #4f46e5; }
-  .pivot-table td.diff-pos-cell { color: #991b1b; }
-  .pivot-table td.diff-neg-cell { color: #065f46; }
-  .heatmap-cell { position: relative; }
-  /* Drill-down panel */
-  .drill-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 100; }
-  .drill-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(820px, 100vw); background: white; box-shadow: -4px 0 24px rgba(0,0,0,.15); z-index: 101; overflow-y: auto; display: none; flex-direction: column; }
-  .drill-header { padding: 20px 24px 16px; border-bottom: 1px solid #f3f4f6; display: flex; align-items: center; justify-content: space-between; }
-  .drill-title { font-size: 1.05rem; font-weight: 700; color: #1a1a2e; }
-  .drill-close { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e5e7eb; background: white; cursor: pointer; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; color: #6b7280; }
-  .drill-close:hover { background: #fee2e2; color: #ef4444; border-color: #fca5a5; }
-  .drill-body { padding: 20px 24px; flex: 1; }
-  .drill-stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
-  .drill-stat { background: #f9fafb; border-radius: 8px; padding: 12px 14px; }
-  .drill-stat-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .05em; color: #9ca3af; margin-bottom: 4px; }
-  .drill-stat-val { font-size: 1.1rem; font-weight: 700; color: #1a1a2e; }
-  .drill-chart-box { margin: 16px 0; }
-  .drill-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-top: 12px; }
-  .drill-table th { background: #f9fafb; padding: 10px 12px; border-bottom: 2px solid #e5e7eb; text-align: right; font-weight: 600; color: #6b7280; }
-  .drill-table th:first-child { text-align: left; }
-  .drill-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; text-align: right; }
-  .drill-table td:first-child { text-align: left; font-weight: 500; }
-  .no-data-msg { text-align: center; padding: 40px; color: #9ca3af; font-size: 1rem; }
-  .pivot-info-bar { padding: 10px 20px; background: #eff6ff; border-bottom: 1px solid #bfdbfe; font-size: 0.88rem; color: #1e40af; display: none; }
-  .toggle-switch { display: flex; align-items: center; gap: 7px; font-size: 0.9rem; color: #6b7280; cursor: pointer; }
-  .toggle-switch input { accent-color: #4f46e5; width: 14px; height: 14px; cursor: pointer; }
+/* Layout: one calm column on a soft float-glass backdrop. Sticky glass bar, a KPI row,
+   then frosted panels; colour is reserved for direction (up / down) and the one teal accent. */
+:root {
+  --bg: #e8eef1;
+  --blob-a: rgba(45, 212, 191, .30);
+  --blob-b: rgba(96, 165, 250, .26);
+  --blob-c: rgba(250, 204, 160, .30);
+  --glass: rgba(255, 255, 255, .60);
+  --glass-strong: rgba(255, 255, 255, .86);
+  --glass-edge: rgba(255, 255, 255, .90);
+  --inset: rgba(15, 40, 50, .045);
+  --hair: rgba(15, 40, 50, .10);
+  --fg: #0e222c;
+  --fg2: #334852;
+  --muted: #566a74;
+  --faint: #8fa0a8;
+  --accent: #0f766e;
+  --accent-strong: #0b5a54;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(15, 118, 110, .13);
+  --heat-rgb: 15, 118, 110;
+  --up: #c0262d;
+  --up-soft: rgba(192, 38, 45, .11);
+  --down: #0a7550;
+  --down-soft: rgba(10, 117, 80, .12);
+  --violet: #6546c0;
+  --info: #1c5fbd;
+  --warn: #a8540a;
+  --shadow: 0 1px 1px rgba(15, 40, 50, .04), 0 10px 30px rgba(15, 40, 50, .08);
+  --tip-bg: #0e222c;
+  --tip-fg: #f2f7f8;
+  --scrim: rgba(14, 34, 44, .32);
+  --font: 'IBM Plex Sans Thai', 'Noto Sans Thai', 'Segoe UI', Tahoma, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --r: 18px;
+  --r-sm: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #091317; --blob-a: rgba(20, 184, 166, .22); --blob-b: rgba(59, 130, 246, .20); --blob-c: rgba(217, 119, 6, .10);
+    --glass: rgba(24, 40, 47, .56); --glass-strong: rgba(16, 28, 34, .90); --glass-edge: rgba(255, 255, 255, .10);
+    --inset: rgba(255, 255, 255, .05); --hair: rgba(255, 255, 255, .10);
+    --fg: #e9f2f4; --fg2: #c2d1d6; --muted: #94a8b0; --faint: #627780;
+    --accent: #2dd4bf; --accent-strong: #5eead4; --on-accent: #04211e; --accent-soft: rgba(45, 212, 191, .17); --heat-rgb: 45, 212, 191;
+    --up: #ff8f86; --up-soft: rgba(255, 143, 134, .15); --down: #5fd9a0; --down-soft: rgba(95, 217, 160, .15);
+    --violet: #b6a2fb; --info: #86b6ff; --warn: #f5b94a;
+    --shadow: 0 1px 1px rgba(0, 0, 0, .25), 0 12px 32px rgba(0, 0, 0, .35);
+    --tip-bg: #e9f2f4; --tip-fg: #0e222c; --scrim: rgba(0, 0, 0, .55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #091317; --blob-a: rgba(20, 184, 166, .22); --blob-b: rgba(59, 130, 246, .20); --blob-c: rgba(217, 119, 6, .10);
+  --glass: rgba(24, 40, 47, .56); --glass-strong: rgba(16, 28, 34, .90); --glass-edge: rgba(255, 255, 255, .10);
+  --inset: rgba(255, 255, 255, .05); --hair: rgba(255, 255, 255, .10);
+  --fg: #e9f2f4; --fg2: #c2d1d6; --muted: #94a8b0; --faint: #627780;
+  --accent: #2dd4bf; --accent-strong: #5eead4; --on-accent: #04211e; --accent-soft: rgba(45, 212, 191, .17); --heat-rgb: 45, 212, 191;
+  --up: #ff8f86; --up-soft: rgba(255, 143, 134, .15); --down: #5fd9a0; --down-soft: rgba(95, 217, 160, .15);
+  --violet: #b6a2fb; --info: #86b6ff; --warn: #f5b94a;
+  --shadow: 0 1px 1px rgba(0, 0, 0, .25), 0 12px 32px rgba(0, 0, 0, .35);
+  --tip-bg: #e9f2f4; --tip-fg: #0e222c; --scrim: rgba(0, 0, 0, .55);
+  color-scheme: dark;
+}
 
-  .year-filter { display:flex; gap:6px; align-items:center; }
-  .year-btn { background:rgba(255,255,255,.12); color:rgba(255,255,255,.85); border:1px solid rgba(255,255,255,.25); border-radius:20px; padding:5px 14px; font-size:.82rem; cursor:pointer; transition:all .15s; }
-  .year-btn:hover { background:rgba(255,255,255,.22); }
-  .year-btn.active { background:#4f46e5; color:white; border-color:#4f46e5; font-weight:600; }
+*, *::before, *::after { box-sizing: border-box; }
+h1, h2, h3, p { margin: 0; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bg { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(46vmax 40vmax at 8% -6%, var(--blob-a), transparent 62%),
+    radial-gradient(44vmax 42vmax at 98% 8%, var(--blob-b), transparent 60%),
+    radial-gradient(52vmax 40vmax at 60% 108%, var(--blob-c), transparent 62%); }
+.wrap { max-width: 1480px; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (min-width: 900px) { .wrap { padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px)); } }
+.page { display: flex; flex-direction: column; gap: 20px; padding-block: 20px 48px; }
+.page > * { min-width: 0; }
 
-  /* ===== SKU IMPORT ===== */
-  .import-btn { background:rgba(255,255,255,.13); color:white; border:1px solid rgba(255,255,255,.28); border-radius:8px; padding:7px 15px; font-size:.83rem; cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:6px; white-space:nowrap; }
-  .import-btn:hover { background:rgba(255,255,255,.23); }
-  .sku-badge { font-size:.7rem; background:#10b981; color:white; padding:1px 7px; border-radius:99px; font-weight:700; }
-  /* SKU Drill-down panel content */
-  .sku-sort-bar { display:flex; align-items:center; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
-  .sku-export-btn { margin-left:auto; padding:4px 14px; border:1.5px solid #10b981; border-radius:20px; font-size:.78rem; background:white; cursor:pointer; color:#10b981; transition:all .15s; font-family:inherit; }
-  .sku-export-btn:hover { background:#10b981; color:white; }
-  .top5-cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:0 0 18px; }
-  @media(max-width:860px){ .top5-cols { grid-template-columns:1fr; } }
-  .top5-wrap { margin:0; }
-  .top5-row.down { border-left-color:#10b981; }
-  .top5-rank.down { background:#d1fae5; color:#059669; }
-  .top5-diff.down { color:#059669; }
-  .top5-head { display:flex; align-items:baseline; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
-  .top5-title { font-size:1rem; font-weight:700; color:#1f2937; }
-  .top5-sub { font-size:.78rem; color:#9ca3af; }
-  .top5-grid { display:grid; grid-template-columns:1fr; gap:7px; }
-  .top5-row { display:flex; align-items:center; gap:12px; padding:10px 14px; background:white; border:1px solid #eef2f7; border-left:4px solid #ef4444; border-radius:9px; transition:box-shadow .15s; }
-  .top5-row:hover { box-shadow:0 2px 10px rgba(0,0,0,.06); }
-  .top5-rank { flex-shrink:0; width:26px; height:26px; border-radius:50%; background:#fee2e2; color:#dc2626; font-weight:700; font-size:.82rem; display:flex; align-items:center; justify-content:center; }
-  .top5-main { flex:1; min-width:0; }
-  .top5-code { font-family:monospace; font-size:.82rem; color:#374151; font-weight:600; }
-  .top5-new { display:inline-block; margin-left:6px; font-size:.62rem; background:#dbeafe; color:#2563eb; padding:1px 6px; border-radius:10px; font-weight:600; vertical-align:middle; }
-  .top5-name { font-size:.76rem; color:#6b7280; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .top5-loc { font-size:.72rem; color:#4f46e5; margin-top:2px; font-weight:600; }
-  .top5-locmore { color:#9ca3af; font-weight:400; }
-  .top5-vals { flex-shrink:0; text-align:right; }
-  .top5-diff { font-size:.95rem; font-weight:700; color:#dc2626; }
-  .top5-flow { font-size:.7rem; color:#9ca3af; }
-  .top5-empty { padding:20px; text-align:center; color:#9ca3af; font-size:.85rem; }
-  .sku-sort-label { font-size:.78rem; color:#9ca3af; }
-  .sku-sort-btn { padding:4px 12px; border:1.5px solid #e5e7eb; border-radius:20px; font-size:.78rem; background:white; cursor:pointer; color:#374151; transition:all .15s; font-family:inherit; }
-  .sku-sort-btn:hover { border-color:#4f46e5; color:#4f46e5; }
-  .sku-sort-btn.sku-sort-active { background:#4f46e5; color:white; border-color:#4f46e5; }
-  .sku-search-wrap { position:relative; margin-bottom:12px; }
-  .sku-search-wrap::before { content:'🔍'; position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:.8rem; pointer-events:none; }
-  .sku-search { width:100%; padding:8px 12px 8px 34px; border:1.5px solid #e5e7eb; border-radius:8px; font-size:.88rem; outline:none; transition:border .15s; background:white; font-family:inherit; }
-  .sku-search:focus { border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.1); }
-  .sku-search-count { font-size:.75rem; color:#9ca3af; text-align:right; margin-top:-8px; margin-bottom:8px; min-height:16px; }
-  .sku-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
-  .sku-stat { background:#f9fafb; border-radius:8px; padding:11px 13px; }
-  .sku-stat-label { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:#9ca3af; margin-bottom:3px; }
-  .sku-stat-val { font-size:1.05rem; font-weight:700; color:#1a1a2e; }
-  .sku-section { margin-top:4px; }
-  .sku-cat-summary { display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:#f3f4f6; border-radius:7px; cursor:pointer; font-size:.88rem; font-weight:600; user-select:none; }
-  .sku-cat-summary::-webkit-details-marker { display:none; }
-  .sku-cat-summary::before { content:'▶'; font-size:.65rem; color:#9ca3af; margin-right:6px; transition:transform .15s; }
-  details[open] > .sku-cat-summary::before { transform:rotate(90deg); }
-  .sku-cat-code { font-size:.7rem; color:#9ca3af; font-family:monospace; margin-right:5px; }
-  .sku-cat-amt { color:#4f46e5; font-size:.88rem; }
-  .sku-pct { color:#9ca3af; font-weight:400; font-size:.75rem; }
-  .sku-tbl { width:100%; border-collapse:collapse; font-size:.82rem; margin:4px 0 10px; table-layout:fixed; }
-  .sku-tbl colgroup col:nth-child(1) { width:200px; }
-  .sku-tbl colgroup col:nth-child(2) { width:auto; }
-  .sku-tbl colgroup col:nth-child(3) { width:52px; }
-  .sku-tbl colgroup col:nth-child(4) { width:75px; }
-  .sku-tbl colgroup col:nth-child(5) { width:95px; }
-  .sku-tbl th { background:#f9fafb; padding:6px 10px; border-bottom:1px solid #e5e7eb; text-align:right; color:#9ca3af; font-weight:600; font-size:.74rem; text-transform:uppercase; overflow:hidden; }
-  .sku-tbl th:first-child,.sku-tbl th:nth-child(2) { text-align:left; }
-  .sku-tbl td { padding:6px 10px; border-bottom:1px solid #f9fafb; text-align:right; vertical-align:top; overflow:hidden; }
-  .sku-tbl td:first-child { font-family:monospace; font-size:.78rem; color:#374151; text-align:left; word-break:break-all; }
-  .sku-tbl td:nth-child(2) { text-align:left; color:#6b7280; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .sku-nodata { text-align:center; padding:32px 20px; color:#9ca3af; }
-  .sku-nodata-icon { font-size:2.2rem; margin-bottom:10px; }
-  .sku-nodata p { margin-bottom:10px; line-height:1.6; font-size:.9rem; }
-  .sku-nodata .hint { font-size:.8rem; color:#d1d5db; }
-  .sku-nodata button { background:#4f46e5; color:white; border:none; border-radius:8px; padding:9px 22px; font-size:.9rem; cursor:pointer; margin-top:6px; }
-  .cell-drillable { cursor:pointer; }
-  .cell-drillable:hover { background:rgba(79,70,229,.07) !important; color:#4f46e5; }
+.glass, .card { background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--r); box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
+
+/* ---------- header ---------- */
+.header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--glass); border-bottom: 1px solid var(--hair);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
+.header-in { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding-block: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand-mark { width: 34px; height: 34px; color: var(--accent); flex: none; }
+.header h1 { font-size: 1.18rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.subtitle { font-size: .82rem; color: var(--muted); }
+.header-tools { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.top-nav { display: flex; gap: 4px; margin-right: auto; margin-left: 12px; }
+.nav-link { display: inline-flex; align-items: center; gap: 8px; border: 1px solid transparent; background: transparent; color: var(--fg2); border-radius: 999px; padding: 8px 16px; font-size: .95rem; font-weight: 600; min-height: 44px; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.nav-link svg { width: 18px; height: 18px; flex: none; }
+.nav-link span { font-weight: 400; opacity: .8; }
+.nav-link:hover { background: var(--accent-soft); color: var(--accent-strong); }
+.nav-link.active { background: var(--accent); color: var(--on-accent); }
+.stock-view .header .year-filter { display: none; }
+@media (max-width: 760px) {
+  .header-in { padding-block: 10px; gap: 8px 12px; }
+  .subtitle { display: none; }
+  .top-nav { order: 3; flex: 1 1 100%; margin: 0; }
+  .nav-link { flex: 1 1 0; justify-content: center; padding-inline: 10px; }
+  .header-tools { margin-left: auto; }
+  .asof { display: none; }
+}
+.asof { font-size: .82rem; color: var(--muted); }
+.asof b { color: var(--fg); font-weight: 600; }
+.year-filter { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--inset); border: 1px solid var(--hair); }
+.year-btn { border: 0; background: transparent; color: var(--fg2); border-radius: 999px; padding: 6px 15px; font-size: .86rem; font-weight: 500; min-height: 34px; transition: background .15s, color .15s; }
+.year-btn:hover { background: var(--accent-soft); }
+.year-btn.active { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* ---------- KPI cards ---------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+@media (min-width: 1280px) { .cards { grid-template-columns: 1.25fr repeat(4, 1fr); } }
+.card { padding: 16px 18px 12px; cursor: pointer; display: flex; flex-direction: column; min-width: 0; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.card:hover { transform: translateY(-2px); }
+.card.active-filter { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.card-label { font-size: .76rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.card-badge { font-size: .74rem; letter-spacing: 0; text-transform: none; background: var(--inset); color: var(--fg2); padding: 2px 9px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.card.red .card-badge { background: var(--up-soft); color: var(--up); }
+.card.green .card-badge { background: var(--down-soft); color: var(--down); }
+.card-value { font-size: 1.7rem !important; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--fg); }
+.card.blue .card-value { font-size: 2.05rem !important; }
+.card-sub { font-size: .84rem; color: var(--muted); margin: 2px 0 10px; }
+.card-rows { border-top: 1px solid var(--hair); padding-top: 9px; display: flex; flex-direction: column; gap: 5px; margin-top: auto; }
+.card-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .84rem; }
+.card-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg2); }
+.card-row-val { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.card.blue .card-row-val { color: var(--fg) !important; }
+.card-hint { font-size: .74rem; color: var(--muted); margin-top: 9px; opacity: 0; transition: opacity .15s; }
+.card:hover .card-hint, .card:focus-visible .card-hint, .card.active-filter .card-hint { opacity: 1; }
+@media (hover: none) { .card-hint { opacity: 1; } }
+
+/* ---------- Top 5 ---------- */
+.top5-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.top5-wrap { padding: 16px 18px 8px; min-width: 0; }
+.top5-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.top5-title { font-size: 1rem; font-weight: 700; }
+.dir { display: inline-block; font-size: .8em; margin-right: 8px; }
+.dir.up { color: var(--up); } .dir.down { color: var(--down); }
+.top5-sub { font-size: .8rem; color: var(--muted); }
+.top5-grid { display: flex; flex-direction: column; }
+.top5-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); min-width: 0; }
+.top5-rank { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--up-soft); color: var(--up); font-weight: 700; font-size: .82rem; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.top5-rank.down { background: var(--down-soft); color: var(--down); }
+.top5-main { flex: 1; min-width: 0; }
+.top5-code { font-family: var(--mono); font-size: .8rem; font-weight: 600; color: var(--fg2); overflow-wrap: anywhere; }
+.top5-new { display: inline-block; margin-left: 7px; font-family: var(--font); font-size: .7rem; background: var(--accent-soft); color: var(--accent-strong); padding: 0 7px; border-radius: 999px; font-weight: 600; vertical-align: middle; }
+.top5-name { font-size: .88rem; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top5-loc { font-size: .78rem; color: var(--muted); }
+.top5-locmore { color: var(--muted); }
+.top5-vals { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.top5-diff { font-size: 1rem; font-weight: 700; color: var(--up); }
+.top5-diff.down { color: var(--down); }
+.top5-flow { font-size: .76rem; color: var(--muted); }
+.top5-empty { padding: 22px 0; text-align: center; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--hair); }
+@media (max-width: 520px) { .top5-row { flex-wrap: wrap; } .top5-vals { flex-basis: 100%; text-align: left; padding-left: 38px; display: flex; gap: 10px; align-items: baseline; } }
+
+/* ---------- filter bar + tabs ---------- */
+.filter-bar { display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 9px 14px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent-strong); font-size: .9rem; font-weight: 500; }
+.filter-bar.show { display: flex; }
+.filter-bar button { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 999px; padding: 6px 14px; font-size: .84rem; font-weight: 600; min-height: 34px; }
+.main-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); align-self: flex-start; max-width: 100%; overflow-x: auto;
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
+.main-tab { border: 0; background: transparent; color: var(--fg2); border-radius: 10px; padding: 9px 18px; font-size: .95rem; font-weight: 600; min-height: 44px; white-space: nowrap; transition: background .15s, color .15s; }
+.main-tab span { font-weight: 400; color: var(--muted); margin-left: 4px; }
+.main-tab:hover { background: var(--accent-soft); }
+.main-tab.active { background: var(--accent); color: var(--on-accent); }
+.main-tab.active span { color: inherit; opacity: .8; }
+.tab-content { display: none; flex-direction: column; gap: 22px; }
+.tab-content.active { display: flex; }
+
+/* ---------- sections, charts ---------- */
+.section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.section-title { font-size: 1.02rem; font-weight: 700; color: var(--fg); text-wrap: balance; }
+.section-title span { font-weight: 400; font-size: .86rem; color: var(--muted); margin-left: 8px; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 14px; }
+.chart-box { padding: 16px 18px 14px; min-width: 0; }
+.chart-box h3 { font-size: .92rem; font-weight: 600; color: var(--fg2); margin-bottom: 10px; }
+.chart-box h3 span { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.chart-area { position: relative; height: 270px; }
+.chart-area.tall { height: 320px; }
+.loc-selector { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.loc-chip { border: 1px solid var(--hair); background: var(--inset); color: var(--fg2); border-radius: 999px; padding: 5px 13px; font-size: .84rem; min-height: 34px; transition: background .15s, color .15s, border-color .15s; }
+.loc-chip:hover { border-color: var(--accent); }
+.loc-chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* ---------- tables ---------- */
+.table-wrap, .pivot-wrap { overflow: hidden; min-width: 0; }
+.table-controls { padding: 12px 16px; border-bottom: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
+.controls-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.table-controls label { font-size: .86rem; color: var(--muted); }
+select, input[type="search"] { background: var(--inset); border: 1px solid var(--hair); border-radius: var(--r-sm); padding: 7px 12px; font-size: .9rem; min-height: 38px; color: var(--fg); outline-offset: 1px; max-width: 100%; }
+input[type="search"]::placeholder { color: var(--muted); }
+.tab-btns { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
+.tab-btn { flex: none; border: 1px solid transparent; background: transparent; color: var(--fg2); border-radius: 999px; padding: 6px 13px; font-size: .86rem; min-height: 34px; white-space: nowrap; transition: background .15s, color .15s; }
+.tab-btn:hover { background: var(--accent-soft); }
+.tab-btn.active { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.scroll-x, .pivot-table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+thead th { padding: 11px 16px; text-align: left; font-weight: 600; font-size: .8rem; letter-spacing: .03em; color: var(--muted); border-bottom: 1px solid var(--hair); white-space: nowrap; background: var(--inset); }
+thead th.num { text-align: right; }
+tbody tr { border-bottom: 1px solid var(--hair); transition: background .1s; }
+tbody tr:last-child { border-bottom: 0; }
+tbody tr:hover { background: var(--accent-soft); }
+tbody td { padding: 11px 16px; vertical-align: middle; }
+td.loc { font-weight: 500; color: var(--fg); min-width: 200px; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.diff-pos, td.diff-neg, td.diff-zero { text-align: right; white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: .84rem; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.badge.up { background: var(--up-soft); color: var(--up); }
+.badge.down { background: var(--down-soft); color: var(--down); }
+.badge.flat { background: var(--inset); color: var(--muted); }
+.code-tag { font-family: var(--mono); font-size: .8rem; background: var(--inset); color: var(--fg2); padding: 2px 7px; border-radius: 6px; }
+
+/* ---------- pivot ---------- */
+.pivot-builder { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pivot-toolbar { padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-start; }
+.dim-box { display: flex; flex-direction: column; gap: 7px; min-width: 150px; }
+.dim-box.wide { flex: 1 1 100%; min-width: 0; }
+.dim-label { font-size: .76rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.link-btn { border: 0; background: none; padding: 4px 8px; font-size: .82rem; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--accent-strong); border-radius: 6px; }
+.link-btn.quiet { color: var(--muted); font-weight: 500; }
+.link-btn:hover { background: var(--accent-soft); }
+.dim-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.dim-btn { border: 1px solid var(--hair); background: var(--inset); color: var(--fg2); border-radius: 999px; padding: 7px 14px; font-size: .88rem; min-height: 36px; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.dim-btns.small .dim-btn { font-size: .8rem !important; padding: 5px 11px !important; min-height: 32px; }
+.dim-btn:hover:not(.active) { border-color: var(--accent); }
+.dim-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.toggles { display: flex; flex-direction: column; gap: 6px; }
+.toggle-switch { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--fg2); cursor: pointer; margin: 0 !important; }
+.toggle-switch input { accent-color: var(--accent); width: 17px; height: 17px; cursor: pointer; }
+.pivot-info-bar { display: none; padding: 10px 16px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent-strong); font-size: .88rem; }
+.pivot-caption { padding: 12px 16px; border-bottom: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
+#pivotCaption { font-size: .9rem; font-weight: 600; color: var(--fg2); }
+.pivot-table { min-width: 100%; width: auto; }
+.pivot-table th { padding: 11px 16px; border-bottom: 1px solid var(--hair); font-weight: 600; font-size: .82rem; color: var(--muted); white-space: nowrap; text-align: right; background: var(--inset); }
+.pivot-table th.row-header { text-align: left; min-width: 240px; position: sticky; left: 0; background: var(--glass-strong); z-index: 1; }
+.pivot-table td { padding: 10px 16px; border-bottom: 1px solid var(--hair); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pivot-table td.row-label { text-align: left; font-weight: 500; color: var(--fg); cursor: pointer; position: sticky; left: 0; background: var(--glass-strong); z-index: 1; }
+.pivot-table td.row-label:hover { color: var(--accent-strong); text-decoration: underline; }
+.pivot-table tr.total-row td { font-weight: 700; border-top: 2px solid var(--accent); border-bottom: 0; background: var(--accent-soft); }
+.pivot-table tr.total-row td.row-label { color: var(--accent-strong); background: var(--glass-strong); }
+.pivot-table td.diff-pos-cell { color: var(--up); }
+.pivot-table td.diff-neg-cell { color: var(--down); }
+.cell-drillable { cursor: pointer; }
+.cell-drillable:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (max-width: 640px) { .pivot-table th.row-header { min-width: 150px; } .pivot-table td.row-label { white-space: normal; min-width: 150px; } }
+
+/* ---------- drill-down panel ---------- */
+.drill-overlay { display: none; position: fixed; inset: 0; background: var(--scrim); z-index: 100; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.drill-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(840px, 100vw); background: var(--glass-strong); border-left: 1px solid var(--glass-edge); box-shadow: -12px 0 40px rgba(0, 0, 0, .18); z-index: 101; overflow-y: auto; display: none; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px);
+  -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%); }
+.drill-header { padding: 16px 20px; border-bottom: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; background: var(--glass-strong); z-index: 2; }
+.drill-title { font-size: 1.05rem; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.drill-close { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--hair); background: var(--inset); color: var(--fg2); font-size: 1rem; display: flex; align-items: center; justify-content: center; }
+.drill-close:hover { background: var(--up-soft); color: var(--up); }
+.drill-body { padding: 18px 20px; flex: 1; }
+.drill-stat-row, .sku-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.drill-stat, .sku-stat { background: var(--inset); border-radius: 12px; padding: 11px 14px; }
+.drill-stat-label, .sku-stat-label { font-size: .76rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.drill-stat-val, .sku-stat-val { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.drill-chart-box { position: relative; height: 210px; margin: 14px 0; }
+.drill-table { font-size: .9rem; }
+.drill-table th { padding: 9px 10px; text-align: right; }
+.drill-table th:first-child, .drill-table td:first-child { text-align: left; }
+.drill-table td { padding: 9px 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.drill-table td:first-child { font-weight: 500; }
+.no-data-msg, .sku-nodata { text-align: center; padding: 40px 20px; color: var(--muted); }
+.sku-nodata-icon { display: none; }
+.sku-sort-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.sku-sort-label { font-size: .84rem; color: var(--muted); }
+.sku-sort-btn, .sku-export-btn { border: 1px solid var(--hair); background: var(--inset); color: var(--fg2); border-radius: 999px; padding: 5px 13px; font-size: .84rem; min-height: 34px; }
+.sku-sort-btn:hover { border-color: var(--accent); }
+.sku-sort-btn.sku-sort-active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sku-export-btn { margin-left: auto; border-color: var(--accent); color: var(--accent-strong); font-weight: 600; }
+.sku-export-btn:hover { background: var(--accent); color: var(--on-accent); }
+.sku-search-wrap { margin-bottom: 10px; }
+.sku-search { width: 100%; }
+.sku-search-count { font-size: .8rem; color: var(--muted); text-align: right; min-height: 18px; margin-bottom: 6px; }
+.sku-cat-summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: var(--inset); border-radius: 10px; cursor: pointer; font-size: .9rem; font-weight: 600; user-select: none; list-style: none; }
+.sku-cat-summary::-webkit-details-marker { display: none; }
+.sku-cat-summary::before { content: '▸'; color: var(--muted); margin-right: 6px; transition: transform .15s; }
+details[open] > .sku-cat-summary::before { transform: rotate(90deg); }
+.sku-cat-summary > span:first-child { flex: 1; min-width: 0; }
+.sku-cat-code { font-family: var(--mono); font-size: .78rem; color: var(--muted); margin-right: 7px; }
+.sku-cat-amt { color: var(--accent-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sku-pct { color: var(--muted); font-weight: 400; font-size: .8rem; }
+.sku-tbl { font-size: .84rem; margin: 4px 0 10px; table-layout: fixed; }
+.sku-tbl colgroup col:nth-child(1) { width: 190px; } .sku-tbl colgroup col:nth-child(3) { width: 56px; }
+.sku-tbl colgroup col:nth-child(4) { width: 78px; } .sku-tbl colgroup col:nth-child(5) { width: 104px; }
+.sku-tbl th { padding: 6px 10px; text-align: right; font-size: .76rem; overflow: hidden; background: none; }
+.sku-tbl th:first-child, .sku-tbl th:nth-child(2) { text-align: left; }
+.sku-tbl td { padding: 6px 10px; text-align: right; vertical-align: top; overflow: hidden; font-variant-numeric: tabular-nums; }
+.sku-tbl td:first-child { font-family: var(--mono); font-size: .78rem; color: var(--fg2); text-align: left; word-break: break-all; }
+.sku-tbl td:nth-child(2) { text-align: left; color: var(--fg2); white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 560px) { .sku-tbl colgroup col:nth-child(1) { width: 120px; } .sku-tbl colgroup col:nth-child(3) { width: 0; } .sku-tbl th:nth-child(3), .sku-tbl td:nth-child(3) { padding: 0; } }
+
+/* ---------- stock on-hand search ---------- */
+.page.stock-mode > .cards, .page.stock-mode > .top5-cols, .page.stock-mode > .filter-bar, .page.stock-mode > .main-tabs { display: none !important; }
+.stock-toolbar { padding: 16px 18px; display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field.grow { flex: 1 1 100%; }
+.field.end { margin-left: auto; }
+.field label, .field-label { font-size: .76rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.field select { max-width: min(100%, 340px); }
+.field select, .field input { min-height: 44px; }
+#stockSearch { width: 100%; font-size: 1rem; padding-inline: 14px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-sm); background: var(--inset); border: 1px solid var(--hair); min-height: 44px; }
+.seg button { border: 0; background: transparent; color: var(--fg2); border-radius: 8px; padding: 6px 13px; font-size: .88rem; white-space: nowrap; transition: background .15s, color .15s; }
+.seg button:hover { background: var(--accent-soft); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+@media (max-width: 640px) { .field { flex: 1 1 100%; } .field select { max-width: 100%; width: 100%; } .field.end { margin-left: 0; align-items: flex-start; } }
+.stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.stat { padding: 14px 18px; min-width: 0; border-left: 1px solid var(--hair); }
+.stat:first-child { border-left: 0; }
+@media (max-width: 660px) { .stat { border-left: 0; border-top: 1px solid var(--hair); } .stat:first-child { border-top: 0; } }
+.stat-label { font-size: .76rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.stat-val { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-sub { font-size: .82rem; color: var(--muted); }
+.stock-table { min-width: 900px; }
+.stock-table th { padding: 4px 6px; }
+.th-sort { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: inherit; font-weight: 600; letter-spacing: .03em; padding: 8px 10px; border-radius: 8px; min-height: 36px; white-space: nowrap; }
+.th-sort span { font-size: .7em; opacity: .45; }
+.th-sort.on { color: var(--accent-strong); }
+.th-sort.on span { opacity: 1; }
+.th-sort:hover { background: var(--accent-soft); }
+.stock-table td { padding: 9px 16px; vertical-align: top; }
+.stock-table td.s-code { font-family: var(--mono); font-size: .84rem; font-weight: 500; color: var(--fg); white-space: nowrap; }
+.stock-table td.s-name { min-width: 240px; color: var(--fg2); overflow-wrap: anywhere; }
+.stock-table td.s-loc { white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.stock-table td.s-locs { white-space: nowrap; }
+.stock-table td.s-locs span { color: var(--muted); font-size: .82rem; margin-left: 6px; }
+.stock-table td.neg { color: var(--up); }
+.s-none { color: var(--muted); font-family: var(--font); font-style: italic; }
+.stock-empty td { padding: 44px 16px; text-align: center; color: var(--muted); }
+tbody tr.stock-empty:hover { background: none; }
+.table-foot { padding: 12px 16px; border-top: 1px solid var(--hair); display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
+.foot-count { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: .88rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.more-btn { border: 1px solid var(--hair); background: var(--inset); color: var(--fg); border-radius: 999px; padding: 6px 15px; font-size: .88rem; font-weight: 600; min-height: 36px; }
+.more-btn:hover { border-color: var(--accent); }
+.table-foot .sku-export-btn { margin-left: auto; }
+
+@media (max-width: 640px) { .main-tabs { flex-wrap: wrap; align-self: stretch; overflow: visible; } .main-tab { flex: 1 1 46%; padding-inline: 10px; } .section-title span { display: block; margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .card, .header, .main-tabs { background: var(--glass-strong); } }
+
 </style>
 </head>
 <body>
+<div class="bg" aria-hidden="true"></div>
 
-<div class="header">
-  <div>
-    <h1>📦 Inventory Dashboard — AAG Corporation</h1>
-    <div class="subtitle">Stock Remaining Report · เปรียบเทียบรายเดือน ปี 2025–2026</div>
-  </div>
-  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:10px;">
-    <div class="year-filter">
-      <span style="font-size:.75rem;opacity:.6;margin-right:4px;">ปี:</span>
-      <button class="year-btn" data-year="all" onclick="setYear(null)">ทั้งหมด</button>
-      <button class="year-btn" data-year="2025" onclick="setYear('2025')">2025</button>
-      <button class="year-btn" data-year="2026" onclick="setYear('2026')">2026</button>
+<header class="header">
+  <div class="wrap header-in">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 3v26M3 16h26" stroke="currentColor" stroke-width="2"/><path d="M8 12l4-4M20 26l5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></svg>
+      <div>
+        <h1>Inventory Dashboard</h1>
+        <div class="subtitle">AAG Corporation · Stock Remaining รายเดือน</div>
+      </div>
     </div>
-    <div style="font-size:.7rem;color:#9ca3af;padding:4px 10px;background:rgba(255,255,255,.07);border-radius:6px;letter-spacing:.3px;">📊 SKU: 18 เดือน</div>
-    <div style="font-size:.75rem;opacity:.6;">อัปเดต: <span id="upd"></span></div>
+    <nav class="top-nav" aria-label="เมนูหลัก">
+      <button type="button" class="nav-link active" data-nav="dash" aria-current="page" onclick="switchMainTab(lastDashTab)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V9m5 8V3m5 14v-6m4 6V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Dashboard
+      </button>
+      <button type="button" class="nav-link" data-nav="stock" onclick="switchMainTab('stock')">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>ค้นหา Stock <span>On-hand</span>
+      </button>
+    </nav>
+    <div class="header-tools">
+      <div class="asof">ข้อมูล ณ <b id="upd"></b></div>
+      <div class="year-filter" role="group" aria-label="เลือกปี">
+        <button class="year-btn" data-year="all" onclick="setYear(null)">ทั้งหมด</button>
+        <button class="year-btn" data-year="2025" onclick="setYear('2025')">2025</button>
+        <button class="year-btn" data-year="2026" onclick="setYear('2026')">2026</button>
+      </div>
+    </div>
   </div>
-</div>
+</header>
+
+<main class="wrap page">
 
 <!-- Summary cards -->
-<div class="cards" id="cards"></div>
+<section class="cards" id="cards" aria-label="สรุปเดือนล่าสุด"></section>
 
 <!-- Top 5 items by value change -->
-<div class="top5-cols">
-  <div class="top5-wrap">
+<section class="top5-cols">
+  <div class="top5-wrap glass">
     <div class="top5-head">
-      <span class="top5-title">🔼 Top 5 รายการมูลค่าเพิ่มขึ้น</span>
+      <span class="top5-title"><span class="dir up">▲</span>Top 5 รายการมูลค่าเพิ่มขึ้น</span>
       <span class="top5-sub" id="top5Sub"></span>
     </div>
     <div class="top5-grid" id="top5Body"></div>
   </div>
-  <div class="top5-wrap">
+  <div class="top5-wrap glass">
     <div class="top5-head">
-      <span class="top5-title">🔽 Top 5 รายการมูลค่าลดลง</span>
+      <span class="top5-title"><span class="dir down">▼</span>Top 5 รายการมูลค่าลดลง</span>
       <span class="top5-sub" id="top5SubDown"></span>
     </div>
     <div class="top5-grid" id="top5BodyDown"></div>
   </div>
-</div>
+</section>
 
 <!-- Active filter bar -->
 <div class="filter-bar" id="filterBar">
-  <span id="filterBarText">🔍 กำลังแสดงเฉพาะ: </span>
-  <button onclick="clearCardFilter()">✕ ล้าง filter</button>
+  <span id="filterBarText">กำลังแสดงเฉพาะ: </span>
+  <button onclick="clearCardFilter()">✕ ล้างตัวกรอง</button>
 </div>
 
 <!-- Main navigation tabs -->
-<div class="main-tabs">
-  <div class="main-tab active" onclick="switchMainTab('loc')">📍 By Location (คลัง)</div>
-  <div class="main-tab" onclick="switchMainTab('cat')">📦 By Category (กลุ่มสินค้า)</div>
-  <div class="main-tab" onclick="switchMainTab('pivot')">🔍 Pivot & Drill-down</div>
+<div class="main-tabs" role="tablist" aria-label="มุมมอง">
+  <button class="main-tab active" role="tab" data-tab="loc" aria-selected="true" onclick="switchMainTab('loc')">ตามคลัง <span>Location</span></button>
+  <button class="main-tab" role="tab" data-tab="cat" aria-selected="false" onclick="switchMainTab('cat')">ตามกลุ่มสินค้า <span>Category</span></button>
+  <button class="main-tab" role="tab" data-tab="pivot" aria-selected="false" onclick="switchMainTab('pivot')">Pivot <span>&amp; Drill-down</span></button>
 </div>
 
 <!-- ============ TAB: LOCATION ============ -->
 <div id="tab-loc" class="tab-content active">
 
-  <!-- Charts -->
-  <div class="section">
-    <div class="section-title">ภาพรวมแนวโน้ม (By Location)</div>
+  <section class="section">
+    <h2 class="section-title">ภาพรวมแนวโน้ม</h2>
     <div class="chart-grid">
-      <div class="chart-box"><h3>มูลค่าสินค้าคงคลังรวม (Bal Amount)</h3><canvas id="chartAmount"></canvas></div>
-      <div class="chart-box"><h3>จำนวนสินค้ารวม (Bal QTY)</h3><canvas id="chartQty"></canvas></div>
+      <div class="chart-box glass"><h3>มูลค่าสินค้าคงคลังรวม <span>Bal Amount</span></h3><div class="chart-area"><canvas id="chartAmount"></canvas></div></div>
+      <div class="chart-box glass"><h3>จำนวนสินค้ารวม <span>Bal QTY</span></h3><div class="chart-area"><canvas id="chartQty"></canvas></div></div>
     </div>
-  </div>
+  </section>
 
-  <!-- Location trend chart -->
-  <div class="section">
-    <div class="section-title">แนวโน้มแต่ละคลัง (Bal Amount)</div>
-    <div class="chart-box" style="background:white;border-radius:12px;padding:20px;box-shadow:0 1px 6px rgba(0,0,0,.08);">
+  <section class="section">
+    <h2 class="section-title">แนวโน้มแต่ละคลัง <span>Bal Amount · เลือกคลังที่ต้องการเทียบ</span></h2>
+    <div class="chart-box glass">
       <div class="loc-selector" id="locChips"></div>
-      <canvas id="chartLoc" style="max-height:300px;"></canvas>
+      <div class="chart-area tall"><canvas id="chartLoc"></canvas></div>
     </div>
-  </div>
+  </section>
 
-  <!-- Location table -->
-  <div class="section">
-    <div class="section-title">ตารางเปรียบเทียบรายคลัง</div>
-    <div class="table-wrap">
+  <section class="section">
+    <h2 class="section-title">ตารางเปรียบเทียบรายคลัง</h2>
+    <div class="table-wrap glass">
       <div class="table-controls">
         <div class="tab-btns" id="tabBtns"></div>
-        <label>แสดง:</label>
-        <select id="metricSel" onchange="renderLocTable()">
-          <option value="amount">Bal Amount (บาท)</option>
-          <option value="qty">Bal QTY (ชิ้น)</option>
-        </select>
-        <input id="searchBox" placeholder="🔍 ค้นหาคลัง..." oninput="renderLocTable()" style="min-width:180px;">
+        <div class="controls-right">
+          <label for="metricSel">แสดง</label>
+          <select id="metricSel" onchange="renderLocTable()">
+            <option value="amount">Bal Amount (บาท)</option>
+            <option value="qty">Bal QTY (ชิ้น)</option>
+          </select>
+          <input id="searchBox" type="search" placeholder="ค้นหาคลัง…" aria-label="ค้นหาคลัง" oninput="renderLocTable()">
+        </div>
       </div>
-      <div style="overflow-x:auto;"><table><thead id="loc-thead"></thead><tbody id="loc-tbody"></tbody></table></div>
+      <div class="scroll-x"><table><thead id="loc-thead"></thead><tbody id="loc-tbody"></tbody></table></div>
     </div>
-  </div>
+  </section>
 </div>
 
 <!-- ============ TAB: CATEGORY ============ -->
 <div id="tab-cat" class="tab-content">
 
-  <div class="section">
-    <div class="section-title">ภาพรวมแนวโน้ม (By Category กลุ่มหลัก 5 digits)</div>
+  <section class="section">
+    <h2 class="section-title">ภาพรวมตามกลุ่มสินค้า <span>กลุ่มหลัก 5 หลัก</span></h2>
     <div class="chart-grid">
-      <div class="chart-box"><h3>มูลค่าตาม Category (Bal Amount) — Top 8 กลุ่ม</h3><canvas id="chartCatBar"></canvas></div>
-      <div class="chart-box"><h3>แนวโน้ม Top กลุ่ม — รายเดือน</h3><canvas id="chartCatLine"></canvas></div>
+      <div class="chart-box glass"><h3>มูลค่าตามกลุ่ม <span>Top 8</span></h3><div class="chart-area"><canvas id="chartCatBar"></canvas></div></div>
+      <div class="chart-box glass"><h3>แนวโน้มกลุ่มหลัก <span>รายเดือน</span></h3><div class="chart-area"><canvas id="chartCatLine"></canvas></div></div>
     </div>
-  </div>
+  </section>
 
-  <div class="section">
-    <div class="section-title">ตารางเปรียบเทียบรายกลุ่มสินค้า</div>
-    <div class="table-wrap">
+  <section class="section">
+    <h2 class="section-title">ตารางเปรียบเทียบรายกลุ่มสินค้า</h2>
+    <div class="table-wrap glass">
       <div class="table-controls">
         <div class="tab-btns" id="catTabBtns"></div>
-        <input id="catSearchBox" placeholder="🔍 ค้นหากลุ่มสินค้า..." oninput="renderCatTable()" style="min-width:200px;">
+        <div class="controls-right">
+          <input id="catSearchBox" type="search" placeholder="ค้นหากลุ่มสินค้า…" aria-label="ค้นหากลุ่มสินค้า" oninput="renderCatTable()">
+        </div>
       </div>
-      <div style="overflow-x:auto;"><table><thead id="cat-thead"></thead><tbody id="cat-tbody"></tbody></table></div>
+      <div class="scroll-x"><table><thead id="cat-thead"></thead><tbody id="cat-tbody"></tbody></table></div>
     </div>
-  </div>
+  </section>
 </div>
 
 <!-- ============ TAB: PIVOT ============ -->
 <div id="tab-pivot" class="tab-content">
   <div class="pivot-builder">
-    <!-- Toolbar -->
-    <div class="pivot-toolbar">
+    <div class="pivot-toolbar glass">
       <div class="dim-box">
-        <div class="dim-label">📋 แถว (Rows)</div>
+        <div class="dim-label">แถว (Rows)</div>
         <div class="dim-btns" id="rowDimBtns"></div>
       </div>
-      <div class="pivot-sep"></div>
       <div class="dim-box">
-        <div class="dim-label">📊 คอลัมน์ (Columns)</div>
+        <div class="dim-label">คอลัมน์ (Columns)</div>
         <div class="dim-btns" id="colDimBtns"></div>
       </div>
-      <div class="pivot-sep"></div>
       <div class="dim-box">
-        <div class="dim-label">💰 ค่า (Values)</div>
+        <div class="dim-label">ค่า (Values)</div>
         <div class="dim-btns" id="valBtns"></div>
       </div>
-      <div class="pivot-sep"></div>
       <div class="dim-box">
-        <div class="dim-label">⚙️ ตัวเลือก</div>
-        <label class="toggle-switch"><input type="checkbox" id="heatmapToggle" checked onchange="renderPivot()"> Heatmap สี</label>
-        <label class="toggle-switch" style="margin-top:4px;"><input type="checkbox" id="diffToggle" onchange="renderPivot()"> แสดง Diff</label>
-        <label class="toggle-switch" style="margin-top:4px;"><input type="checkbox" id="colTotalToggle" onchange="renderPivot()"> คอลัมน์รวม</label>
-      </div>
-      <div class="pivot-sep"></div>
-      <div class="dim-box" style="min-width:200px;">
-        <div class="dim-label">🔎 กรองเดือน</div>
-        <div id="monthFilterBtns" class="dim-btns"></div>
-      </div>
-      <div class="pivot-sep"></div>
-      <div class="dim-box" style="min-width:240px;">
-        <div class="dim-label">🏢 เลือกคลัง/โครงการ
-          <a onclick="setAllPivotLocs(true)" style="margin-left:6px;color:#4f46e5;cursor:pointer;font-weight:400;">ทั้งหมด</a>
-          <a onclick="setAllPivotLocs(false)" style="margin-left:4px;color:#9ca3af;cursor:pointer;font-weight:400;">ล้าง</a>
+        <div class="dim-label">ตัวเลือก</div>
+        <div class="toggles">
+          <label class="toggle-switch"><input type="checkbox" id="heatmapToggle" checked onchange="renderPivot()"> Heatmap</label>
+          <label class="toggle-switch"><input type="checkbox" id="diffToggle" onchange="renderPivot()"> แสดง Diff</label>
+          <label class="toggle-switch"><input type="checkbox" id="colTotalToggle" onchange="renderPivot()"> คอลัมน์รวม</label>
         </div>
-        <div id="locFilterBtns" class="dim-btns"></div>
+      </div>
+      <div class="dim-box wide">
+        <div class="dim-label">กรองเดือน</div>
+        <div id="monthFilterBtns" class="dim-btns small"></div>
+      </div>
+      <div class="dim-box wide">
+        <div class="dim-label">เลือกคลัง / โครงการ
+          <button type="button" class="link-btn" onclick="setAllPivotLocs(true)">ทั้งหมด</button>
+          <button type="button" class="link-btn quiet" onclick="setAllPivotLocs(false)">ล้าง</button>
+        </div>
+        <div id="locFilterBtns" class="dim-btns small"></div>
       </div>
     </div>
 
     <div class="pivot-info-bar" id="pivotInfoBar">
-      ℹ️ มุมมอง <b>Location × Category</b> แสดงข้อมูล <b>Jun 2026</b> จาก raw export (item-level) — ข้อมูล cross-tab มีเฉพาะ Jun 2026
+      มุมมอง <b>Location × Category</b> แสดงข้อมูล <b>Jun 2026</b> จาก raw export (item-level) — ข้อมูล cross-tab มีเฉพาะ Jun 2026
     </div>
 
-    <div class="pivot-wrap">
-      <div style="padding:14px 20px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-        <span id="pivotCaption" style="font-size:.85rem;font-weight:600;color:#374151;"></span>
-        <input id="pivotSearch" placeholder="🔍 ค้นหา..." oninput="renderPivot()" style="border:1px solid #e5e7eb;border-radius:6px;padding:5px 10px;font-size:.8rem;outline:none;min-width:160px;">
+    <div class="pivot-wrap glass">
+      <div class="pivot-caption">
+        <span id="pivotCaption"></span>
+        <input id="pivotSearch" type="search" placeholder="ค้นหา…" aria-label="ค้นหาในตาราง pivot" oninput="renderPivot()">
       </div>
       <div class="pivot-table-scroll">
         <table class="pivot-table" id="pivotTable"></table>
@@ -364,22 +543,88 @@
   </div>
 </div>
 
-<!-- Drill-down overlay & panel -->
-<div class="drill-overlay" id="drillOverlay" onclick="closeDrill()"></div>
-<div class="drill-panel" id="drillPanel">
-  <div class="drill-header">
-    <div class="drill-title" id="drillTitle"></div>
-    <button class="drill-close" onclick="closeDrill()">✕</button>
-  </div>
-  <div class="drill-body" id="drillBody"></div>
+<!-- ============ TAB: STOCK ON-HAND SEARCH ============ -->
+<div id="tab-stock" class="tab-content">
+  <section class="section">
+    <h2 class="section-title">ค้นหา Stock on-hand <span id="stockAsOf">รวมทุกคลัง</span></h2>
+
+    <div class="stock-toolbar glass">
+      <div class="field grow">
+        <label for="stockSearch">ค้นหา</label>
+        <input id="stockSearch" type="search" placeholder="รหัสหรือชื่อสินค้า เช่น A1858" autocomplete="off" spellcheck="false" oninput="stockInput()">
+      </div>
+      <div class="field">
+        <label for="stockLoc">คลังสินค้า</label>
+        <select id="stockLoc" onchange="applyStockFilter()"><option value="">ทุกคลัง</option></select>
+      </div>
+      <div class="field">
+        <label for="stockCat">ประเภทสินค้า</label>
+        <select id="stockCat" onchange="applyStockFilter()"><option value="">ทุกประเภท</option></select>
+      </div>
+      <div class="field">
+        <label for="stockMonth">เดือน</label>
+        <select id="stockMonth" onchange="loadStockMonth(this.value)"></select>
+      </div>
+      <div class="field">
+        <span class="field-label" id="stockViewLabel">มุมมอง</span>
+        <div class="seg" role="group" aria-labelledby="stockViewLabel">
+          <button type="button" id="stockViewFlat" aria-pressed="true" onclick="stockSetGroup(false)">แยกตามคลัง</button>
+          <button type="button" id="stockViewGroup" aria-pressed="false" onclick="stockSetGroup(true)">รวมตามรหัส</button>
+        </div>
+      </div>
+      <div class="field end">
+        <button type="button" class="link-btn" onclick="stockReset()">ล้างตัวกรอง</button>
+      </div>
+    </div>
+
+    <div class="stat-strip glass" id="stockStats" aria-live="polite"></div>
+
+    <div class="table-wrap glass">
+      <div class="scroll-x"><table class="stock-table"><thead id="stockHead"></thead><tbody id="stockBody"></tbody></table></div>
+      <div class="table-foot">
+        <div class="foot-count" id="stockFoot"></div>
+        <button type="button" class="sku-export-btn" onclick="exportStock()">Export Excel</button>
+      </div>
+    </div>
+  </section>
 </div>
 
-<br>
+</main>
 
+<!-- Drill-down overlay & panel -->
+<div class="drill-overlay" id="drillOverlay" onclick="closeDrill()"></div>
+<aside class="drill-panel" id="drillPanel" aria-label="รายละเอียด">
+  <div class="drill-header">
+    <div class="drill-title" id="drillTitle"></div>
+    <button class="drill-close" onclick="closeDrill()" aria-label="ปิด">✕</button>
+  </div>
+  <div class="drill-body" id="drillBody"></div>
+</aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
+
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const skuUrl = k => 'sku/' + k + '.json.gz';
+const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TAB_HASH = {loc:'location', cat:'category', pivot:'pivot', stock:'stock'};
+let lastDashTab = 'loc';
+function applyChartTheme() {
+  if (typeof Chart === 'undefined') return;
+  Chart.defaults.color = cssv('--muted');
+  Chart.defaults.borderColor = cssv('--hair');
+  Chart.defaults.font.family = "'IBM Plex Sans Thai','Noto Sans Thai','Segoe UI',Tahoma,sans-serif";
+  Chart.defaults.font.size = 12;
+  Chart.defaults.plugins.tooltip.backgroundColor = cssv('--tip-bg');
+  Chart.defaults.plugins.tooltip.titleColor = cssv('--tip-fg');
+  Chart.defaults.plugins.tooltip.bodyColor = cssv('--tip-fg');
+  Chart.defaults.plugins.tooltip.padding = 10;
+  Chart.defaults.plugins.tooltip.cornerRadius = 10;
+}
+applyChartTheme();
 // ========== DATA ==========
 const MONTHS = ["Jan 2025","Feb 2025","Mar 2025","Apr 2025","May 2025","Jun 2025","Jul 2025","Aug 2025","Sep 2025","Oct 2025","Nov 2025","Dec 2025","Jan 2026","Feb 2026","Mar 2026","Apr 2026","May 2026","Jun 2026","Jul 2026","Aug 2026","Sep 2026","Oct 2026","Nov 2026"];
-const COLORS = ["#4f46e5","#10b981","#f59e0b","#ef4444","#8b5cf6","#06b6d4","#f97316","#ec4899","#14b8a6","#84cc16","#6366f1","#f43f5e","#0ea5e9","#a855f7","#22c55e"];
+const COLORS = ["#0d9488","#3b82f6","#d97706","#e11d48","#8b5cf6","#0891b2","#ea580c","#db2777","#65a30d","#6366f1","#14b8a6","#f43f5e","#0ea5e9","#a855f7","#22c55e"];
 
 // Location data (Jan 2025 – Jun 2026)
 const LOC_DATA = [{"location":"SMM-1952 Mulberry Villa phase1","months":[{"month":"Jan 2025","qty":12505,"amount":6354430.3,"diff":null},{"month":"Feb 2025","qty":11912,"amount":6112694.36,"diff":-241735.94},{"month":"Mar 2025","qty":11785,"amount":6001481.76,"diff":-111212.6},{"month":"Apr 2025","qty":11186,"amount":5862029.9,"diff":-139451.86},{"month":"May 2025","qty":11186,"amount":5862029.9,"diff":0},{"month":"Jun 2025","qty":10486,"amount":5880843.44,"diff":18813.54},{"month":"Jul 2025","qty":10483,"amount":5880775.24,"diff":-68.2},{"month":"Aug 2025","qty":10475,"amount":5863657.03,"diff":-17118.21},{"month":"Sep 2025","qty":10478,"amount":5884223.06,"diff":20566.03},{"month":"Oct 2025","qty":10471,"amount":5816897.01,"diff":-67326.05},{"month":"Nov 2025","qty":10494,"amount":5806709.66,"diff":-10187.35},{"month":"Dec 2025","qty":10474,"amount":5734581.89,"diff":-72127.77},{"month":"Jan 2026","qty":10467,"amount":5752302.61,"diff":17720.72},{"month":"Feb 2026","qty":10459,"amount":5709262.59,"diff":-43040.02},{"month":"Mar 2026","qty":10459,"amount":5709262.59,"diff":0},{"month":"Apr 2026","qty":239,"amount":1906589.37,"diff":-3802673.22},{"month":"May 2026","qty":239,"amount":1906589.37,"diff":0},{"month":"Jun 2026","qty":259,"amount":1912133.37,"diff":5544},{"month":"Jul 2026","qty":243,"amount":1896143.91,"diff":-15989.46},{"month":"Aug 2026","qty":243,"amount":1896143.91,"diff":0},{"month":"Sep 2026","qty":243,"amount":1896143.91,"diff":0},{"month":"Oct 2026","qty":243,"amount":1896143.91,"diff":0},{"month":"Nov 2026","qty":212,"amount":1894780.07,"diff":-1363.84}]},{"location":"SMM-1953 Mulberry Grove Villas (Phase 2) Bangna","months":[{"month":"Jan 2025","qty":134436,"amount":30398981.82,"diff":null},{"month":"Feb 2025","qty":121094,"amount":30563709.72,"diff":164727.9},{"month":"Mar 2025","qty":141981,"amount":29383140.22,"diff":-1180569.5},{"month":"Apr 2025","qty":127980,"amount":33009848.16,"diff":3626707.94},{"month":"May 2025","qty":129334,"amount":34730893.61,"diff":1721045.45},{"month":"Jun 2025","qty":129640,"amount":35528570.97,"diff":797677.36},{"month":"Jul 2025","qty":129834,"amount":38396746.15,"diff":2868175.18},{"month":"Aug 2025","qty":129718,"amount":38293583.95,"diff":-103162.2},{"month":"Sep 2025","qty":129765,"amount":37913186.32,"diff":-380397.63},{"month":"Oct 2025","qty":129801,"amount":37536856.53,"diff":-376329.79},{"month":"Nov 2025","qty":129591,"amount":37263717.14,"diff":-273139.39},{"month":"Dec 2025","qty":126749,"amount":36788094.9,"diff":-475622.24},{"month":"Jan 2026","qty":126153,"amount":36676716.79,"diff":-111378.11},{"month":"Feb 2026","qty":125801,"amount":36239290.92,"diff":-437425.87},{"month":"Mar 2026","qty":125821,"amount":36124497.22,"diff":-114793.7},{"month":"Apr 2026","qty":133729,"amount":38301911.33,"diff":2177414.11},{"month":"May 2026","qty":133038,"amount":38250742.7,"diff":-51168.63},{"month":"Jun 2026","qty":132936,"amount":38165268.38,"diff":-85474.32},{"month":"Jul 2026","qty":130914,"amount":38135490.24,"diff":-29778.14},{"month":"Aug 2026","qty":130323,"amount":38088245.8,"diff":-47244.44},{"month":"Sep 2026","qty":128735,"amount":37971194.77,"diff":-117051.03},{"month":"Oct 2026","qty":128680,"amount":37961106.44,"diff":-10088.33},{"month":"Nov 2026","qty":128278,"amount":37906502.34,"diff":-54604.1}]},{"location":"SMM-2103 Mulberry สุขุมวิท 65","months":[{"month":"Jan 2025","qty":23523,"amount":2237396.1,"diff":null},{"month":"Feb 2025","qty":22762,"amount":2038786.87,"diff":-198609.23},{"month":"Mar 2025","qty":22864,"amount":2028834.31,"diff":-9952.56},{"month":"Apr 2025","qty":18858,"amount":2201639.12,"diff":172804.81},{"month":"May 2025","qty":19753,"amount":2200462.62,"diff":-1176.5},{"month":"Jun 2025","qty":19752,"amount":2198001.4,"diff":-2461.22},{"month":"Jul 2025","qty":19773,"amount":2203720.63,"diff":5719.23},{"month":"Aug 2025","qty":19779,"amount":2257855.4,"diff":54134.77},{"month":"Sep 2025","qty":19685,"amount":2215068.68,"diff":-42786.72},{"month":"Oct 2025","qty":19682,"amount":2209648.67,"diff":-5420.01},{"month":"Nov 2025","qty":19677,"amount":2190048.67,"diff":-19600},{"month":"Dec 2025","qty":19211,"amount":1762074.48,"diff":-427974.19},{"month":"Jan 2026","qty":19209,"amount":1762060.28,"diff":-14.2},{"month":"Feb 2026","qty":19092,"amount":1759924.94,"diff":-2135.34},{"month":"Mar 2026","qty":19030,"amount":1670309.44,"diff":-89615.5},{"month":"Apr 2026","qty":7,"amount":23617.31,"diff":-1646692.13},{"month":"May 2026","qty":7,"amount":23617.31,"diff":0},{"month":"Jun 2026","qty":7,"amount":23617.31,"diff":0},{"month":"Jul 2026","qty":7,"amount":23617.31,"diff":0},{"month":"Aug 2026","qty":107,"amount":38617.31,"diff":15000.0},{"month":"Sep 2026","qty":7,"amount":23617.31,"diff":-15000.0},{"month":"Oct 2026","qty":35,"amount":35407.31,"diff":11790.0},{"month":"Nov 2026","qty":167,"amount":284587.63,"diff":249180.32}]},{"location":"SMM-2107 Mulberry Grove Condo","months":[{"month":"Jan 2025","qty":16649,"amount":8470733.93,"diff":null},{"month":"Feb 2025","qty":14921,"amount":7901714.58,"diff":-569019.35},{"month":"Mar 2025","qty":14279,"amount":7446653.9,"diff":-455060.68},{"month":"Apr 2025","qty":15426,"amount":7447211.43,"diff":557.53},{"month":"May 2025","qty":13578,"amount":7093750.41,"diff":-353461.02},{"month":"Jun 2025","qty":16449,"amount":7050766.3,"diff":-42984.11},{"month":"Jul 2025","qty":13197,"amount":7251115.83,"diff":200349.53},{"month":"Aug 2025","qty":12668,"amount":7218869.41,"diff":-32246.42},{"month":"Sep 2025","qty":12568,"amount":7572557.45,"diff":353688.04},{"month":"Oct 2025","qty":12609,"amount":7586624.97,"diff":14067.52},{"month":"Nov 2025","qty":12286,"amount":7349696.78,"diff":-236928.19},{"month":"Dec 2025","qty":14932,"amount":6610968.2,"diff":-738728.58},{"month":"Jan 2026","qty":14678,"amount":6524786.46,"diff":-86181.74},{"month":"Feb 2026","qty":14505,"amount":6409127.36,"diff":-115659.1},{"month":"Mar 2026","qty":14584,"amount":6510608.41,"diff":101481.05},{"month":"Apr 2026","qty":709,"amount":346834.83,"diff":-6163773.58},{"month":"May 2026","qty":361,"amount":420575.1,"diff":73740.27},{"month":"Jun 2026","qty":1341,"amount":511422.52,"diff":90847.42},{"month":"Jul 2026","qty":3556,"amount":462828.12,"diff":-48594.4},{"month":"Aug 2026","qty":3763,"amount":388078.3,"diff":-74749.82},{"month":"Sep 2026","qty":3737,"amount":369120.54,"diff":-18957.76},{"month":"Oct 2026","qty":3630,"amount":360771.79,"diff":-8348.75},{"month":"Nov 2026","qty":3533,"amount":299974.65,"diff":-60797.14}]},{"location":"SMM-2115 Dusit Centralpark","months":[{"month":"Jan 2025","qty":47606,"amount":16771336.5,"diff":null},{"month":"Feb 2025","qty":52108,"amount":8936191.36,"diff":-7835145.14},{"month":"Mar 2025","qty":60213,"amount":14293687.31,"diff":5357495.95},{"month":"Apr 2025","qty":52900,"amount":14148939.58,"diff":-144747.73},{"month":"May 2025","qty":51712,"amount":10440730.18,"diff":-3708209.4},{"month":"Jun 2025","qty":52568,"amount":7992971.62,"diff":-2447758.56},{"month":"Jul 2025","qty":52320,"amount":6195198.01,"diff":-1797773.61},{"month":"Aug 2025","qty":51481,"amount":5893938.77,"diff":-301259.24},{"month":"Sep 2025","qty":50665,"amount":5876600.34,"diff":-17338.43},{"month":"Oct 2025","qty":44150,"amount":5823934.15,"diff":-52666.19},{"month":"Nov 2025","qty":43786,"amount":5636081.39,"diff":-187852.76},{"month":"Dec 2025","qty":43340,"amount":4997149.69,"diff":-638931.7},{"month":"Jan 2026","qty":42428,"amount":4920652.26,"diff":-76497.43},{"month":"Feb 2026","qty":41025,"amount":4971523.12,"diff":50870.86},{"month":"Mar 2026","qty":40479,"amount":4955817.41,"diff":-15705.71},{"month":"Apr 2026","qty":322,"amount":5474,"diff":-4950343.41},{"month":"May 2026","qty":2,"amount":31129.22,"diff":25655.22},{"month":"Jun 2026","qty":2,"amount":31129.22,"diff":0},{"month":"Jul 2026","qty":1,"amount":14967.58,"diff":-16161.64},{"month":"Aug 2026","qty":1,"amount":14967.58,"diff":0},{"month":"Sep 2026","qty":1,"amount":14967.58,"diff":0},{"month":"Oct 2026","qty":201,"amount":16893.58,"diff":1926.0},{"month":"Nov 2026","qty":221,"amount":45767.58,"diff":28874}]},{"location":"SMM-2211 Scope Langsuan","months":[{"month":"Jan 2025","qty":1508,"amount":455232.98,"diff":null},{"month":"Feb 2025","qty":1499,"amount":456214.92,"diff":981.94},{"month":"Mar 2025","qty":1394,"amount":451785.48,"diff":-4429.44},{"month":"Apr 2025","qty":1370,"amount":354700.01,"diff":-97085.47},{"month":"May 2025","qty":1350,"amount":345625.01,"diff":-9075},{"month":"Jun 2025","qty":1342,"amount":345262.01,"diff":-363},{"month":"Jul 2025","qty":1317,"amount":340942.01,"diff":-4320},{"month":"Aug 2025","qty":1300,"amount":340942.01,"diff":0},{"month":"Sep 2025","qty":1290,"amount":329431.01,"diff":-11511},{"month":"Oct 2025","qty":1290,"amount":329431.01,"diff":0},{"month":"Nov 2025","qty":0,"amount":0,"diff":-329431.01},{"month":"Dec 2025","qty":0,"amount":0,"diff":0},{"month":"Jan 2026","qty":0,"amount":0,"diff":0},{"month":"Feb 2026","qty":0,"amount":0,"diff":0},{"month":"Mar 2026","qty":0,"amount":0,"diff":0},{"month":"Apr 2026","qty":0,"amount":0,"diff":0},{"month":"May 2026","qty":0,"amount":0,"diff":0},{"month":"Jun 2026","qty":0,"amount":0,"diff":0},{"month":"Jul 2026","qty":0,"amount":0,"diff":0},{"month":"Aug 2026","qty":0,"amount":0,"diff":0},{"month":"Sep 2026","qty":0,"amount":0,"diff":0},{"month":"Oct 2026","qty":200,"amount":2700,"diff":2700},{"month":"Nov 2026","qty":200,"amount":2700,"diff":0}]},{"location":"SMM-2213 Scope Thonglor","months":[{"month":"Jan 2025","qty":15597,"amount":2969961.92,"diff":null},{"month":"Feb 2025","qty":17320,"amount":2970584.64,"diff":622.72},{"month":"Mar 2025","qty":15790,"amount":2854204.81,"diff":-116379.83},{"month":"Apr 2025","qty":16168,"amount":3016642.19,"diff":162437.38},{"month":"May 2025","qty":17158,"amount":2966958.13,"diff":-49684.06},{"month":"Jun 2025","qty":17761,"amount":2852729.61,"diff":-114228.52},{"month":"Jul 2025","qty":18730,"amount":2835433.45,"diff":-17296.16},{"month":"Aug 2025","qty":18257,"amount":2623030.18,"diff":-212403.27},{"month":"Sep 2025","qty":17942,"amount":2575004.98,"diff":-48025.2},{"month":"Oct 2025","qty":15823,"amount":2557193.39,"diff":-17811.59},{"month":"Nov 2025","qty":15619,"amount":2542992.64,"diff":-14200.75},{"month":"Dec 2025","qty":14423,"amount":2522453,"diff":-20539.64},{"month":"Jan 2026","qty":13921,"amount":2521170.25,"diff":-1282.75},{"month":"Feb 2026","qty":13894,"amount":2525447.91,"diff":4277.66},{"month":"Mar 2026","qty":13132,"amount":2520922.91,"diff":-4525},{"month":"Apr 2026","qty":0,"amount":0,"diff":-2520922.91},{"month":"May 2026","qty":0,"amount":0,"diff":0},{"month":"Jun 2026","qty":0,"amount":0,"diff":0},{"month":"Jul 2026","qty":373,"amount":0,"diff":0},{"month":"Aug 2026","qty":366,"amount":0,"diff":0},{"month":"Sep 2026","qty":362,"amount":0,"diff":0},{"month":"Oct 2026","qty":0,"amount":0,"diff":0},{"month":"Nov 2026","qty":0,"amount":0,"diff":0}]},{"location":"SMM-2319 UOB SATHON","months":[{"month":"Jan 2025","qty":32377,"amount":5470673.3,"diff":null},{"month":"Feb 2025","qty":33384,"amount":5766628.01,"diff":295954.71},{"month":"Mar 2025","qty":32286,"amount":5258864.5,"diff":-507763.51},{"month":"Apr 2025","qty":28162,"amount":4650732.22,"diff":-608132.28},{"month":"May 2025","qty":28316,"amount":4756437.06,"diff":105704.84},{"month":"Jun 2025","qty":28254,"amount":4558303.63,"diff":-198133.43},{"month":"Jul 2025","qty":28212,"amount":4427266.92,"diff":-131036.71},{"month":"Aug 2025","qty":28188,"amount":4429087.74,"diff":1820.82},{"month":"Sep 2025","qty":28021,"amount":4387943.67,"diff":-41144.07},{"month":"Oct 2025","qty":27897,"amount":4378661.15,"diff":-9282.52},{"month":"Nov 2025","qty":27758,"amount":4296286.66,"diff":-82374.49},{"month":"Dec 2025","qty":27195,"amount":4079588.24,"diff":-216698.42},{"month":"Jan 2026","qty":27182,"amount":4054913.75,"diff":-24674.49},{"month":"Feb 2026","qty":26579,"amount":4038387.43,"diff":-16526.32},{"month":"Mar 2026","qty":22596,"amount":2429222.01,"diff":-1609165.42},{"month":"Apr 2026","qty":4,"amount":26450.8,"diff":-2402771.21},{"month":"May 2026","qty":4,"amount":26450.8,"diff":0},{"month":"Jun 2026","qty":4,"amount":26450.8,"diff":0},{"month":"Jul 2026","qty":4,"amount":26450.8,"diff":0},{"month":"Aug 2026","qty":4,"amount":26450.8,"diff":0},{"month":"Sep 2026","qty":4,"amount":26450.8,"diff":0},{"month":"Oct 2026","qty":4,"amount":26450.8,"diff":0},{"month":"Nov 2026","qty":4,"amount":26450.8,"diff":0}]},{"location":"SMM-2408 วันเวลา ณ เจ้าพระยา","months":[{"month":"Jan 2025","qty":280,"amount":95218.77,"diff":null},{"month":"Feb 2025","qty":1746,"amount":320125.33,"diff":224906.56},{"month":"Mar 2025","qty":77877,"amount":3869444.58,"diff":3549319.25},{"month":"Apr 2025","qty":95974,"amount":5309351.57,"diff":1439906.99},{"month":"May 2025","qty":139644,"amount":6003509.35,"diff":694157.78},{"month":"Jun 2025","qty":241794,"amount":8039748.33,"diff":2036238.98},{"month":"Jul 2025","qty":215460,"amount":10719090,"diff":2679341.67},{"month":"Aug 2025","qty":221623,"amount":7887212.52,"diff":-2831877.48},{"month":"Sep 2025","qty":248818,"amount":9241440.7,"diff":1354228.18},{"month":"Oct 2025","qty":234348,"amount":14091096.27,"diff":4849655.57},{"month":"Nov 2025","qty":188617,"amount":15912912.77,"diff":1821816.5},{"month":"Dec 2025","qty":130680,"amount":10414568.24,"diff":-5498344.53},{"month":"Jan 2026","qty":119989,"amount":8479724.1,"diff":-1934844.14},{"month":"Feb 2026","qty":123679,"amount":10067985.6,"diff":1588261.5},{"month":"Mar 2026","qty":109192,"amount":11296639.91,"diff":1228654.31},{"month":"Apr 2026","qty":86121,"amount":9978277.62,"diff":-1318362.29},{"month":"May 2026","qty":76954,"amount":6243698.93,"diff":-3734578.69},{"month":"Jun 2026","qty":73211,"amount":5166242.17,"diff":-1077456.76},{"month":"Jul 2026","qty":54036,"amount":3596390.77,"diff":-1569851.4},{"month":"Aug 2026","qty":52802,"amount":3690469.9,"diff":94079.13},{"month":"Sep 2026","qty":47678,"amount":2862431.43,"diff":-828038.47},{"month":"Oct 2026","qty":41823,"amount":2868732.8,"diff":6301.37},{"month":"Nov 2026","qty":41469.2,"amount":2401622.97,"diff":-467109.83}]},{"location":"SMM-2412 Benchasiri Alliance Hotel","months":[{"month":"Jan 2025","qty":0,"amount":0,"diff":null},{"month":"Feb 2025","qty":0,"amount":0,"diff":0},{"month":"Mar 2025","qty":2000,"amount":48186,"diff":48186},{"month":"Apr 2025","qty":21082,"amount":4190651.52,"diff":4142465.52},{"month":"May 2025","qty":72930,"amount":14945292.81,"diff":10754641.29},{"month":"Jun 2025","qty":109907,"amount":18917629.78,"diff":3972336.97},{"month":"Jul 2025","qty":108507,"amount":19560967.03,"diff":643337.25},{"month":"Aug 2025","qty":133174,"amount":25329578.22,"diff":5768611.19},{"month":"Sep 2025","qty":133037,"amount":17866646.92,"diff":-7462931.3},{"month":"Oct 2025","qty":113552,"amount":12855529.21,"diff":-5011117.71},{"month":"Nov 2025","qty":120634,"amount":12081644.31,"diff":-773884.9},{"month":"Dec 2025","qty":96986,"amount":11959741.76,"diff":-121902.55},{"month":"Jan 2026","qty":102134,"amount":10708147.76,"diff":-1251594},{"month":"Feb 2026","qty":84246,"amount":8841012.4,"diff":-1867135.36},{"month":"Mar 2026","qty":86300,"amount":8315693.12,"diff":-525319.28},{"month":"Apr 2026","qty":76187,"amount":9064616.16,"diff":748923.04},{"month":"May 2026","qty":70254,"amount":8766791.79,"diff":-297824.37},{"month":"Jun 2026","qty":66649,"amount":6611038.09,"diff":-2155753.7},{"month":"Jul 2026","qty":68123,"amount":5188156.71,"diff":-1422881.38},{"month":"Aug 2026","qty":58989,"amount":4425008.49,"diff":-763148.22},{"month":"Sep 2026","qty":55919,"amount":4659875.39,"diff":234866.9},{"month":"Oct 2026","qty":33144,"amount":2639983.4,"diff":-2019891.99},{"month":"Nov 2026","qty":26694,"amount":2827057.23,"diff":187073.83}]},{"location":"SMM-2513 THE HAPPITAT AT FORESTIAS","months":[{"month":"Jan 2025","qty":0,"amount":0,"diff":null},{"month":"Feb 2025","qty":0,"amount":0,"diff":0},{"month":"Mar 2025","qty":0,"amount":0,"diff":0},{"month":"Apr 2025","qty":361648,"amount":0,"diff":0},{"month":"May 2025","qty":469646,"amount":481335.37,"diff":481335.37},{"month":"Jun 2025","qty":455696,"amount":1254151.65,"diff":772816.28},{"month":"Jul 2025","qty":430400,"amount":2507549.78,"diff":1253398.13},{"month":"Aug 2025","qty":392682,"amount":4457970.02,"diff":1950420.24},{"month":"Sep 2025","qty":363125,"amount":2715628.79,"diff":-1742341.23},{"month":"Oct 2025","qty":351369,"amount":3731105.27,"diff":1015476.48},{"month":"Nov 2025","qty":320511,"amount":3309056.27,"diff":-422049},{"month":"Dec 2025","qty":293014,"amount":5960902.54,"diff":2651846.27},{"month":"Jan 2026","qty":281718,"amount":3449646.38,"diff":-2511256.16},{"month":"Feb 2026","qty":273608,"amount":3064581.43,"diff":-385064.95},{"month":"Mar 2026","qty":272321,"amount":3439086.98,"diff":374505.55},{"month":"Apr 2026","qty":80451,"amount":2246729.77,"diff":-1192357.21},{"month":"May 2026","qty":79468,"amount":2157316.55,"diff":-89413.22},{"month":"Jun 2026","qty":78778,"amount":3744186.77,"diff":1586870.22},{"month":"Jul 2026","qty":78663,"amount":3728133.78,"diff":-16052.99},{"month":"Aug 2026","qty":77791,"amount":3721994.95,"diff":-6138.83},{"month":"Sep 2026","qty":77506,"amount":3718349.97,"diff":-3644.98},{"month":"Oct 2026","qty":72451,"amount":3705685.64,"diff":-12664.33},{"month":"Nov 2026","qty":71113,"amount":1160095.57,"diff":-2545590.07}]},{"location":"Store Center","months":[{"month":"Jan 2025","qty":2316951.91,"amount":76505370.76,"diff":null},{"month":"Feb 2025","qty":2278127.41,"amount":76763281.98,"diff":257911.22},{"month":"Mar 2025","qty":2205813.41,"amount":77538360.87,"diff":775078.89},{"month":"Apr 2025","qty":2193411.41,"amount":82330656.45,"diff":4792295.58},{"month":"May 2025","qty":2213207.41,"amount":89658898.41,"diff":7328241.96},{"month":"Jun 2025","qty":2208924.21,"amount":93935025.71,"diff":4276127.3},{"month":"Jul 2025","qty":2146197.21,"amount":71204983.81,"diff":-22730041.9},{"month":"Aug 2025","qty":2250954.21,"amount":70293776.29,"diff":-911207.52},{"month":"Sep 2025","qty":2252640.21,"amount":69083035.63,"diff":-1210740.66},{"month":"Oct 2025","qty":2238433.71,"amount":76365081.03,"diff":7282045.4},{"month":"Nov 2025","qty":2361425.71,"amount":81748620.89,"diff":5383539.86},{"month":"Dec 2025","qty":2333287.71,"amount":62134048.76,"diff":-19614572.13},{"month":"Jan 2026","qty":2354443.81,"amount":71723112.2,"diff":9589063.44},{"month":"Feb 2026","qty":2373063.81,"amount":71223272.48,"diff":-499839.72},{"month":"Mar 2026","qty":2332542.81,"amount":63579864.67,"diff":-7643407.81},{"month":"Apr 2026","qty":2678147.01,"amount":84926902.17,"diff":21347037.5},{"month":"May 2026","qty":2652291.01,"amount":88071117.73,"diff":3144215.56},{"month":"Jun 2026","qty":2638214,"amount":81903628.72,"diff":-6167489.01},{"month":"Jul 2026","qty":2548778,"amount":81163209.42,"diff":-740419.3},{"month":"Aug 2026","qty":2523865,"amount":84361824.34,"diff":3198614.92},{"month":"Sep 2026","qty":2618450,"amount":86876757.16,"diff":2514932.82},{"month":"Oct 2026","qty":2685089,"amount":91413726.54,"diff":4536969.38},{"month":"Nov 2026","qty":2714189,"amount":95079467.19,"diff":3665740.65}]},{"location":"Store Finished Goods","months":[{"month":"Jan 2025","qty":47230.69,"amount":67206.78,"diff":null},{"month":"Feb 2025","qty":47992.69,"amount":65659.86,"diff":-1546.92},{"month":"Mar 2025","qty":52898.69,"amount":59779.91,"diff":-5879.95},{"month":"Apr 2025","qty":53605.69,"amount":68354.29,"diff":8574.38},{"month":"May 2025","qty":57735.69,"amount":330405.82,"diff":262051.53},{"month":"Jun 2025","qty":59044.69,"amount":60985.78,"diff":-269420.04},{"month":"Jul 2025","qty":56356.69,"amount":70776.79,"diff":9791.01},{"month":"Aug 2025","qty":59125.69,"amount":75994.06,"diff":5217.27},{"month":"Sep 2025","qty":53716.69,"amount":1121553.45,"diff":1045559.39},{"month":"Oct 2025","qty":51899.69,"amount":1116152.32,"diff":-5401.13},{"month":"Nov 2025","qty":51967.69,"amount":1782908.21,"diff":666755.89},{"month":"Dec 2025","qty":54849.69,"amount":635761.39,"diff":-1147146.82},{"month":"Jan 2026","qty":54567.69,"amount":66721.73,"diff":-569039.66},{"month":"Feb 2026","qty":52889.69,"amount":69290.43,"diff":2568.7},{"month":"Mar 2026","qty":51880.69,"amount":69705.92,"diff":415.49},{"month":"Apr 2026","qty":53882.69,"amount":64073.09,"diff":-5632.83},{"month":"May 2026","qty":57354.69,"amount":72521.22,"diff":8448.13},{"month":"Jun 2026","qty":52258.69,"amount":60177.7,"diff":-12343.52},{"month":"Jul 2026","qty":39782.69,"amount":77575.58,"diff":17397.88},{"month":"Aug 2026","qty":40308.69,"amount":60675.05,"diff":-16900.53},{"month":"Sep 2026","qty":21807.69,"amount":18435.49,"diff":-42239.56},{"month":"Oct 2026","qty":23132.69,"amount":22578.72,"diff":4143.23},{"month":"Nov 2026","qty":21042.69,"amount":12651.96,"diff":-9926.76}]},{"location":"Store Movement (โครงการดำเนินการอยู่)","months":[{"month":"Jan 2025","qty":128035,"amount":12147979.81,"diff":null},{"month":"Feb 2025","qty":160613,"amount":15380612.5,"diff":3232632.69},{"month":"Mar 2025","qty":154209,"amount":13631540.31,"diff":-1749072.19},{"month":"Apr 2025","qty":143630,"amount":12201440.02,"diff":-1430100.29},{"month":"May 2025","qty":123126,"amount":10523255.3,"diff":-1678184.72},{"month":"Jun 2025","qty":108982,"amount":10026949.53,"diff":-496305.77},{"month":"Jul 2025","qty":95669,"amount":9323093.91,"diff":-703855.62},{"month":"Aug 2025","qty":90316,"amount":9707607.15,"diff":384513.24},{"month":"Sep 2025","qty":82245,"amount":9230093.02,"diff":-477514.13},{"month":"Oct 2025","qty":94530,"amount":10017238.16,"diff":787145.14},{"month":"Nov 2025","qty":98977,"amount":9924212.31,"diff":-93025.85},{"month":"Dec 2025","qty":97486,"amount":8591820.46,"diff":-1332391.85},{"month":"Jan 2026","qty":96675,"amount":7833973.41,"diff":-757847.05},{"month":"Feb 2026","qty":98027,"amount":9185025.78,"diff":1351052.37},{"month":"Mar 2026","qty":106636,"amount":9381593.31,"diff":196567.53},{"month":"Apr 2026","qty":75072,"amount":10059789.28,"diff":678195.97},{"month":"May 2026","qty":87335,"amount":14292919.49,"diff":4233130.21},{"month":"Jun 2026","qty":94571,"amount":14202738.28,"diff":-90181.21},{"month":"Jul 2026","qty":101371,"amount":15386654.42,"diff":1183916.14},{"month":"Aug 2026","qty":113109,"amount":15949266.44,"diff":562612.02},{"month":"Sep 2026","qty":170377,"amount":20287261.63,"diff":4337995.19},{"month":"Oct 2026","qty":187702,"amount":24281788.99,"diff":3994527.36},{"month":"Nov 2026","qty":167990,"amount":21829641.75,"diff":-2452147.24}]},{"location":"Store Production","months":[{"month":"Jan 2025","qty":687601.49,"amount":37867885.23,"diff":null},{"month":"Feb 2025","qty":785435.89,"amount":46240831.13,"diff":8372945.9},{"month":"Mar 2025","qty":847207.39,"amount":53760253.28,"diff":7519422.15},{"month":"Apr 2025","qty":934964.39,"amount":47665186.48,"diff":-6095066.8},{"month":"May 2025","qty":1072103.99,"amount":55021715.04,"diff":7356528.56},{"month":"Jun 2025","qty":1077517.99,"amount":55427677.66,"diff":405962.62},{"month":"Jul 2025","qty":1227238.99,"amount":52940994.29,"diff":-2486683.37},{"month":"Aug 2025","qty":1229404.99,"amount":57533302.29,"diff":4592308},{"month":"Sep 2025","qty":1140907.99,"amount":58612551.4,"diff":1079249.11},{"month":"Oct 2025","qty":1213130.99,"amount":65491817.86,"diff":6879266.46},{"month":"Nov 2025","qty":1393491.99,"amount":75345041.22,"diff":9853223.36},{"month":"Dec 2025","qty":1562862.99,"amount":87503926.05,"diff":12158884.83},{"month":"Jan 2026","qty":1068740.99,"amount":50064692.1,"diff":-37439233.95},{"month":"Feb 2026","qty":616297.99,"amount":32540799.59,"diff":-17523892.51},{"month":"Mar 2026","qty":582330.99,"amount":31558518.3,"diff":-982281.29},{"month":"Apr 2026","qty":533544.99,"amount":21784587.61,"diff":-9773930.69},{"month":"May 2026","qty":499286.99,"amount":20831845.96,"diff":-952741.65},{"month":"Jun 2026","qty":499372.99,"amount":20926160.49,"diff":94314.53},{"month":"Jul 2026","qty":500069.99,"amount":21200748.48,"diff":274587.99},{"month":"Aug 2026","qty":500405.99,"amount":21315758.22,"diff":115009.74},{"month":"Sep 2026","qty":178782,"amount":10494037.59,"diff":-10821720.63},{"month":"Oct 2026","qty":173596,"amount":5948989.42,"diff":-4545048.17},{"month":"Nov 2026","qty":309359,"amount":15810246.98,"diff":9861257.56}]},{"location":"Store โรงพ่นสี","months":[{"month":"Jan 2025","qty":36891.64,"amount":2850458.35,"diff":null},{"month":"Feb 2025","qty":37548.64,"amount":1449320.68,"diff":-1401137.67},{"month":"Mar 2025","qty":44974.64,"amount":2129569.54,"diff":680248.86},{"month":"Apr 2025","qty":41661.64,"amount":3196311.49,"diff":1066741.95},{"month":"May 2025","qty":41318.64,"amount":1841833.13,"diff":-1354478.36},{"month":"Jun 2025","qty":42837.64,"amount":2645331.8,"diff":803498.67},{"month":"Jul 2025","qty":45766.64,"amount":5621105.89,"diff":2975774.09},{"month":"Aug 2025","qty":47403.64,"amount":3044407.92,"diff":-2576697.97},{"month":"Sep 2025","qty":45531.64,"amount":4843774.75,"diff":1799366.83},{"month":"Oct 2025","qty":41806.64,"amount":3096388.38,"diff":-1747386.37},{"month":"Nov 2025","qty":42624.64,"amount":6595511.47,"diff":3499123.09},{"month":"Dec 2025","qty":37011.64,"amount":6515701.66,"diff":-79809.81},{"month":"Jan 2026","qty":30812.64,"amount":2763058.12,"diff":-3752643.54},{"month":"Feb 2026","qty":24805.64,"amount":2759338.25,"diff":-3719.87},{"month":"Mar 2026","qty":24331.64,"amount":2759832.99,"diff":494.74},{"month":"Apr 2026","qty":23890.64,"amount":3017756.09,"diff":257923.1},{"month":"May 2026","qty":25614.64,"amount":3204559.56,"diff":186803.47},{"month":"Jun 2026","qty":25003.64,"amount":3106571.3,"diff":-97988.26},{"month":"Jul 2026","qty":24887.64,"amount":3222591.3,"diff":116020},{"month":"Aug 2026","qty":22235.64,"amount":3328824.31,"diff":106233.01},{"month":"Sep 2026","qty":25617.64,"amount":3357340.19,"diff":28515.88},{"month":"Oct 2026","qty":30111.64,"amount":4551896.59,"diff":1194556.4},{"month":"Nov 2026","qty":32943.64,"amount":5673726.25,"diff":1121829.66}]}];
@@ -415,13 +660,19 @@ const getCatMonthData = (cat,month) => cat.months.find(m=>m.m===month)||{qty:0,a
 
 // ========== MAIN TAB SWITCH ==========
 function switchMainTab(tab) {
+  const wasStock = currentMainTab === 'stock';
   currentMainTab = tab;
-  document.querySelectorAll('.main-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='loc')||(i===1&&tab==='cat')||(i===2&&tab==='pivot')));
-  document.getElementById('tab-loc').classList.toggle('active', tab==='loc');
-  document.getElementById('tab-cat').classList.toggle('active', tab==='cat');
-  document.getElementById('tab-pivot').classList.toggle('active', tab==='pivot');
+  document.querySelectorAll('.main-tab').forEach(t => { const on = t.dataset.tab === tab; t.classList.toggle('active', on); t.setAttribute('aria-selected', on); });
+  ['loc','cat','pivot','stock'].forEach(k => document.getElementById('tab-'+k).classList.toggle('active', k === tab));
+  document.querySelector('main.page').classList.toggle('stock-mode', tab === 'stock');
+  document.body.classList.toggle('stock-view', tab === 'stock');
+  if (tab !== 'stock') lastDashTab = tab;
+  document.querySelectorAll('.nav-link').forEach(n => { const on = (n.dataset.nav === 'stock') === (tab === 'stock'); n.classList.toggle('active', on); if (on) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (tab==='cat') renderCatCharts();
   if (tab==='pivot') renderPivot();
+  if (tab==='stock') initStock();
+  if (wasStock !== (tab === 'stock')) window.scrollTo(0, 0);
+  if (location.hash.slice(1) !== TAB_HASH[tab]) location.hash = TAB_HASH[tab];
 }
 
 // ========== CARD FILTER STATE ==========
@@ -439,7 +690,7 @@ function setCardFilter(type) {
   const bar = document.getElementById('filterBar');
   if (cardFilter) {
     const labels = {all:'ทุกคลัง', up:'คลังที่มูลค่าเพิ่มขึ้น', down:'คลังที่มูลค่าลดลง', flat:'คลังที่ไม่เปลี่ยนแปลง', diff:'เรียงตาม Diff'};
-    document.getElementById('filterBarText').textContent = '🔍 กำลังแสดงเฉพาะ: ' + labels[cardFilter];
+    document.getElementById('filterBarText').textContent = 'กำลังแสดงเฉพาะ: ' + labels[cardFilter];
     bar.classList.add('show');
   } else {
     bar.classList.remove('show');
@@ -497,8 +748,8 @@ async function renderTop5Items() {
   const curKey = MONTH_TO_KEY[curLabel], prevKey = MONTH_TO_KEY[prevLabel];
   sub.textContent = `เทียบ ${prevLabel} → ${curLabel} (รวมทุกคลัง)`;
   if(subDown) subDown.textContent = `เทียบ ${prevLabel} → ${curLabel} (รวมทุกคลัง)`;
-  body.innerHTML = '<div class="top5-empty">⏳ กำลังคำนวณ...</div>';
-  if(bodyDown) bodyDown.innerHTML = '<div class="top5-empty">⏳ กำลังคำนวณ...</div>';
+  body.innerHTML = '<div class="top5-empty">กำลังคำนวณ...</div>';
+  if(bodyDown) bodyDown.innerHTML = '<div class="top5-empty">กำลังคำนวณ...</div>';
   const [cur, prev] = await Promise.all([fetchSKU(curKey), fetchSKU(prevKey)]);
   if(myRun !== _top5Run) return; // ถูกเรียกซ้ำ ยกเลิกตัวเก่า
   if(!cur || !prev) { const msg=`<div class="top5-empty">ไม่มีข้อมูล SKU สำหรับเทียบ (${prevLabel} / ${curLabel})</div>`; body.innerHTML=msg; if(bodyDown)bodyDown.innerHTML=msg; return; }
@@ -543,7 +794,7 @@ async function renderTop5Items() {
       <div class="top5-main">
         <div class="top5-code">${r.code}${r.badge?`<span class="top5-new">${r.badge}</span>`:''}</div>
         <div class="top5-name" title="${(r.name||'').replace(/"/g,'&quot;')}">${r.name||''}</div>
-        <div class="top5-loc">📍 ${locLabel(r.primary)}${r.nLoc>1?` <span class="top5-locmore">+${r.nLoc-1} คลัง</span>`:''}</div>
+        <div class="top5-loc">${locLabel(r.primary)}${r.nLoc>1?` <span class="top5-locmore">+${r.nLoc-1} คลัง</span>`:''}</div>
       </div>
       <div class="top5-vals">
         <div class="top5-diff${down?' down':''}">${down?'−':'+'}฿${fmtInt(Math.abs(r.diff))}</div>
@@ -580,63 +831,63 @@ function renderCards() {
     </div>`).join('');
 
   document.getElementById('cards').innerHTML = `
-    <div class="card blue ${flat('all')?'active-filter':''}" onclick="setCardFilter('all')">
-      <div class="card-label">📊 ภาพรวม ${lm} <span class="card-badge">${LOC_DATA.length} คลัง</span></div>
+    <div class="card blue ${flat('all')?'active-filter':''}" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="setCardFilter('all')">
+      <div class="card-label">ภาพรวม ${lm} <span class="card-badge">${LOC_DATA.length} คลัง</span></div>
       <div class="card-value">฿${fmt(totalAmt)}</div>
       <div class="card-sub">เฉลี่ย ฿${fmt(totalAmt/LOC_DATA.length)} / คลัง</div>
       <div class="card-rows">
         ${[...LOC_DATA].sort((a,b)=>(getMonthData(b,lm).amount||0)-(getMonthData(a,lm).amount||0)).slice(0,3).map(d=>`
           <div class="card-row">
             <span class="card-row-label" title="${d.location}">${d.location.substring(0,26)}</span>
-            <span class="card-row-val" style="color:#3b82f6;">฿${fmt(getMonthData(d,lm).amount)}</span>
+            <span class="card-row-val" style="color:var(--info);">฿${fmt(getMonthData(d,lm).amount)}</span>
           </div>`).join('')}
       </div>
       <div class="card-hint">คลิกเพื่อดูทั้งหมด</div>
     </div>
 
-    <div class="card ${totalDiff>=0?'red':'green'} ${flat('diff')?'active-filter':''}" onclick="setCardFilter('diff')">
-      <div class="card-label">🔄 Diff vs ${prevMonth||'—'} <span class="card-badge">${totalDiff>=0?'เพิ่ม':'ลด'}</span></div>
-      <div class="card-value" style="font-size:1.35rem;color:${totalDiff>=0?'#ef4444':'#10b981'}">${totalDiff>=0?'+':''}฿${fmt(totalDiff)}</div>
+    <div class="card ${totalDiff>=0?'red':'green'} ${flat('diff')?'active-filter':''}" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="setCardFilter('diff')">
+      <div class="card-label">Diff vs ${prevMonth||'—'} <span class="card-badge">${totalDiff>=0?'เพิ่ม':'ลด'}</span></div>
+      <div class="card-value" style="font-size:1.35rem;color:${totalDiff>=0?'var(--up)':'var(--down)'}">${totalDiff>=0?'+':''}฿${fmt(totalDiff)}</div>
       <div class="card-sub">${totalDiff>=0?'สต็อกสะสมเพิ่มขึ้น':'สต็อกถูกใช้ไป / ส่งมอบ'}</div>
       <div class="card-rows">
         ${[...LOC_DATA].filter(d=>getMonthData(d,lm).diff!=null).sort((a,b)=>Math.abs(getMonthData(b,lm).diff||0)-Math.abs(getMonthData(a,lm).diff||0)).slice(0,3).map(d=>{
           const df=getMonthData(d,lm).diff;
           return `<div class="card-row">
             <span class="card-row-label" title="${d.location}">${d.location.substring(0,24)}</span>
-            <span class="card-row-val" style="color:${df>=0?'#ef4444':'#10b981'}">${df>=0?'▲':'▼'}฿${fmt(Math.abs(df))}</span>
+            <span class="card-row-val" style="color:${df>=0?'var(--up)':'var(--down)'}">${df>=0?'▲':'▼'}฿${fmt(Math.abs(df))}</span>
           </div>`;}).join('')}
       </div>
       <div class="card-hint">คลิกเพื่อเรียงตาม Diff</div>
     </div>
 
-    <div class="card red ${flat('up')?'active-filter':''}" onclick="setCardFilter('up')">
-      <div class="card-label">📈 มูลค่าเพิ่มขึ้น <span class="card-badge">${upLocs.length} คลัง</span></div>
-      <div class="card-value" style="color:#ef4444;">+฿${fmt(totalUp)}</div>
+    <div class="card red ${flat('up')?'active-filter':''}" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="setCardFilter('up')">
+      <div class="card-label">มูลค่าเพิ่มขึ้น <span class="card-badge">${upLocs.length} คลัง</span></div>
+      <div class="card-value" style="color:var(--up);">+฿${fmt(totalUp)}</div>
       <div class="card-sub">รวมที่เพิ่ม ${upLocs.length} คลัง</div>
       <div class="card-rows">
-        ${miniRows(upLocs, x=>`▲฿${fmt(x.diff)}`, ()=>'#ef4444')}
+        ${miniRows(upLocs, x=>`▲฿${fmt(x.diff)}`, ()=>'var(--up)')}
       </div>
       <div class="card-hint">คลิกเพื่อกรองเฉพาะ</div>
     </div>
 
-    <div class="card green ${flat('down')?'active-filter':''}" onclick="setCardFilter('down')">
-      <div class="card-label">📉 มูลค่าลดลง <span class="card-badge">${downLocs.length} คลัง</span></div>
-      <div class="card-value" style="color:#10b981;">-฿${fmt(Math.abs(totalDown))}</div>
+    <div class="card green ${flat('down')?'active-filter':''}" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="setCardFilter('down')">
+      <div class="card-label">มูลค่าลดลง <span class="card-badge">${downLocs.length} คลัง</span></div>
+      <div class="card-value" style="color:var(--down);">-฿${fmt(Math.abs(totalDown))}</div>
       <div class="card-sub">รวมที่ลด ${downLocs.length} คลัง</div>
       <div class="card-rows">
-        ${miniRows(downLocs, x=>`▼฿${fmt(Math.abs(x.diff))}`, ()=>'#10b981')}
+        ${miniRows(downLocs, x=>`▼฿${fmt(Math.abs(x.diff))}`, ()=>'var(--down)')}
       </div>
       <div class="card-hint">คลิกเพื่อกรองเฉพาะ</div>
     </div>
 
-    <div class="card purple ${flat('flat')?'active-filter':''}" onclick="setCardFilter('flat')">
-      <div class="card-label">⏸ ไม่เปลี่ยนแปลง <span class="card-badge">${flatLocs.length} คลัง</span></div>
-      <div class="card-value" style="color:#8b5cf6;font-size:1.35rem;">— ${flatLocs.length}</div>
+    <div class="card purple ${flat('flat')?'active-filter':''}" tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="setCardFilter('flat')">
+      <div class="card-label">ไม่เปลี่ยนแปลง <span class="card-badge">${flatLocs.length} คลัง</span></div>
+      <div class="card-value" style="color:var(--violet);font-size:1.35rem;">— ${flatLocs.length}</div>
       <div class="card-sub">คลังที่สต็อกไม่เคลื่อนไหว</div>
       <div class="card-rows">
         ${flatLocs.slice(0,3).map(x=>`<div class="card-row">
           <span class="card-row-label" title="${x.loc.location}">${x.loc.location.substring(0,26)}</span>
-          <span class="card-row-val" style="color:#8b5cf6;">฿${fmt(x.amount)}</span>
+          <span class="card-row-val" style="color:var(--violet);">฿${fmt(x.amount)}</span>
         </div>`).join('')}
       </div>
       <div class="card-hint">คลิกเพื่อกรองเฉพาะ</div>
@@ -650,8 +901,8 @@ function renderOverviewCharts() {
   const _vm=getVisibleMonths(); const amtData = _vm.map(m=>LOC_DATA.reduce((s,l)=>s+(getMonthData(l,m).amount||0),0));
   const qtyData = _vm.map(m=>LOC_DATA.reduce((s,l)=>s+(getMonthData(l,m).qty||0),0));
   try {
-    amtChart = new Chart(document.getElementById('chartAmount'),{type:'bar',data:{labels:_vm,datasets:[{label:'Bal Amount',data:amtData,backgroundColor:_vm.map((m,i)=>i===_vm.length-1?'#4f46e5':'#c7d2fe'),borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'฿'+fmt(v)}}}}});
-    qtyChart = new Chart(document.getElementById('chartQty'),{type:'line',data:{labels:_vm,datasets:[{label:'Bal QTY',data:qtyData,borderColor:'#10b981',backgroundColor:'rgba(16,185,129,.1)',fill:true,tension:0.4,pointRadius:5}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>fmt(v)}}}}});
+    amtChart = new Chart(document.getElementById('chartAmount'),{type:'bar',data:{labels:_vm,datasets:[{label:'Bal Amount',data:amtData,backgroundColor:_vm.map((m,i)=>i===_vm.length-1?cssv('--accent'):`rgba(${cssv('--heat-rgb')},.28)`),borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>'฿'+fmt(v)}}}}});
+    qtyChart = new Chart(document.getElementById('chartQty'),{type:'line',data:{labels:_vm,datasets:[{label:'Bal QTY',data:qtyData,borderColor:cssv('--accent'),backgroundColor:`rgba(${cssv('--heat-rgb')},.12)`,fill:true,tension:0.3,pointRadius:3,pointHoverRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>fmt(v)}}}}});
   } catch(e) { console.warn('Overview chart error (Chart.js may not be loaded):', e); }
 }
 
@@ -662,7 +913,7 @@ function renderLocChips() {
     const inFilter = !filteredKeys || filteredKeys.has(d.location);
     const isActive = cardFilter ? inFilter : activeLocations.has(d.location);
     const dimStyle = (filteredKeys && !inFilter) ? 'opacity:.35;pointer-events:none;' : '';
-    return `<span class="loc-chip ${isActive?'active':''}" style="${dimStyle}" onclick="toggleLoc('${d.location.replace(/'/g,"\\'")}')"> ${d.location.substring(0,30)}${d.location.length>30?'…':''}</span>`;
+    return `<button type="button" aria-pressed="${isActive}" class="loc-chip ${isActive?'active':''}" style="${dimStyle}" onclick="toggleLoc('${d.location.replace(/'/g,"\\'")}')"> ${d.location.substring(0,30)}${d.location.length>30?'…':''}</button>`;
   }).join('');
 }
 function toggleLoc(loc) {
@@ -676,7 +927,7 @@ function renderLocChart() {
   const selLocs = cardFilter
     ? getFilteredLocs()
     : LOC_DATA.filter(d=>activeLocations.has(d.location));
-  const _lvm=getVisibleMonths(); try { locChart = new Chart(document.getElementById('chartLoc'),{type:'line',data:{labels:_lvm,datasets:selLocs.map((d,i)=>({label:d.location.substring(0,35),data:_lvm.map(m=>getMonthData(d,m).amount||null),borderColor:COLORS[i%COLORS.length],backgroundColor:'transparent',tension:0.4,pointRadius:5,borderWidth:2}))},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:11}}}},scales:{y:{ticks:{callback:v=>'฿'+fmt(v)}}}}}); } catch(e) { console.warn('Loc chart error:', e); }
+  const _lvm=getVisibleMonths(); try { locChart = new Chart(document.getElementById('chartLoc'),{type:'line',data:{labels:_lvm,datasets:selLocs.map((d,i)=>({label:d.location.substring(0,35),data:_lvm.map(m=>getMonthData(d,m).amount||null),borderColor:COLORS[i%COLORS.length],backgroundColor:'transparent',tension:0.3,pointRadius:3,pointHoverRadius:6,borderWidth:2}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:12}}}},scales:{y:{ticks:{callback:v=>'฿'+fmt(v)}}}}}); } catch(e) { console.warn('Loc chart error:', e); }
 }
 
 // ========== LOCATION TABLE ==========
@@ -700,7 +951,7 @@ function renderLocTable() {
     const diff=cur.diff; const pct=prevVal?(curVal-prevVal)/prevVal*100:null;
     const diffClass=diff==null?'diff-zero':diff>0?'diff-pos':'diff-neg';
     const badge=diff==null||diff===0?`<span class="badge flat">—</span>`:diff>0?`<span class="badge up">▲ ${fmtDiff(diff)}</span>`:`<span class="badge down">▼ ${fmtDiff(diff)}</span>`;
-    return `<tr><td class="loc">${d.location}</td>${prevVal!=null?`<td class="num">${metric==='amount'?'฿':''}${fmt(prevVal)}</td>`:''}<td class="num">${metric==='amount'?'฿':''}${fmt(curVal)}</td><td class="${diffClass}">${badge}</td><td class="num" style="color:${pct==null?'#9ca3af':pct>=0?'#ef4444':'#10b981'}">${pct!=null?(pct>=0?'+':'')+pct.toFixed(1)+'%':'—'}</td></tr>`;
+    return `<tr><td class="loc">${d.location}</td>${prevVal!=null?`<td class="num">${metric==='amount'?'฿':''}${fmt(prevVal)}</td>`:''}<td class="num">${metric==='amount'?'฿':''}${fmt(curVal)}</td><td class="${diffClass}">${badge}</td><td class="num" style="color:${pct==null?'var(--muted)':pct>=0?'var(--up)':'var(--down)'}">${pct!=null?(pct>=0?'+':'')+pct.toFixed(1)+'%':'—'}</td></tr>`;
   }).join('');
 }
 
@@ -709,11 +960,11 @@ function renderCatCharts() {
   // Bar chart: top 8 categories in selected month
   const top8 = CAT_DATA.filter(c=>getCatMonthData(c,activeCatMonth).amount>0).sort((a,b)=>getCatMonthData(b,activeCatMonth).amount-getCatMonthData(a,activeCatMonth).amount).slice(0,8);
   if(catBarChart){catBarChart.destroy();}
-  catBarChart = new Chart(document.getElementById('chartCatBar'),{type:'bar',data:{labels:top8.map(c=>c.name.substring(0,30)),datasets:[{label:'Bal Amount',data:top8.map(c=>getCatMonthData(c,activeCatMonth).amount),backgroundColor:COLORS.slice(0,8),borderRadius:6}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>'฿'+fmt(v)}}}}});
+  catBarChart = new Chart(document.getElementById('chartCatBar'),{type:'bar',data:{labels:top8.map(c=>c.name.substring(0,30)),datasets:[{label:'Bal Amount',data:top8.map(c=>getCatMonthData(c,activeCatMonth).amount),backgroundColor:COLORS.slice(0,8),borderRadius:6}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>'฿'+fmt(v)}}}}});
   // Line chart: top 5 categories trend
   const top5 = CAT_DATA.filter(c=>c.months.some(m=>m.amount>0)).sort((a,b)=>{const am=a.months.reduce((s,m)=>s+m.amount,0),bm=b.months.reduce((s,m)=>s+m.amount,0);return bm-am;}).slice(0,5);
   if(catLineChart){catLineChart.destroy();}
-  const _cvm=getVisibleMonths(); catLineChart = new Chart(document.getElementById('chartCatLine'),{type:'line',data:{labels:_cvm,datasets:top5.map((c,i)=>({label:c.name.substring(0,25),data:_cvm.map(m=>getCatMonthData(c,m).amount||null),borderColor:COLORS[i%COLORS.length],backgroundColor:'transparent',tension:0.4,pointRadius:4,borderWidth:2}))},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{ticks:{callback:v=>'฿'+fmt(v)}}}}});
+  const _cvm=getVisibleMonths(); catLineChart = new Chart(document.getElementById('chartCatLine'),{type:'line',data:{labels:_cvm,datasets:top5.map((c,i)=>({label:c.name.substring(0,25),data:_cvm.map(m=>getCatMonthData(c,m).amount||null),borderColor:COLORS[i%COLORS.length],backgroundColor:'transparent',tension:0.3,pointRadius:3,pointHoverRadius:6,borderWidth:2}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:12}}}},scales:{y:{ticks:{callback:v=>'฿'+fmt(v)}}}}});
 }
 
 // ========== CATEGORY TABLE ==========
@@ -734,7 +985,7 @@ function renderCatTable() {
     const diffClass=diff===0?'diff-zero':diff>0?'diff-pos':'diff-neg';
     const badge=diff===0?`<span class="badge flat">—</span>`:diff>0?`<span class="badge up">▲ ฿${fmt(diff)}</span>`:`<span class="badge down">▼ ฿${fmt(Math.abs(diff))}</span>`;
     const isNew = c.name.includes('*ใหม่');
-    return `<tr><td class="loc">${c.name.replace(' *ใหม่ Jun','')}<span style="color:#f59e0b;font-size:.7rem;">${isNew?' 🆕':''}</span></td><td><span class="code-tag">${c.code}</span></td>${prevAmt!=null?`<td class="num">฿${fmt(prevAmt)}</td>`:''}<td class="num">฿${fmt(curAmt)}</td><td class="${diffClass}">${badge}</td><td class="num" style="color:${pct==null?'#9ca3af':pct>=0?'#ef4444':'#10b981'}">${pct!=null?(pct>=0?'+':'')+pct.toFixed(1)+'%':'—'}</td></tr>`;
+    return `<tr><td class="loc">${c.name.replace(' *ใหม่ Jun','')}<span style="color:var(--warn);font-size:.7rem;">${isNew?' 🆕':''}</span></td><td><span class="code-tag">${c.code}</span></td>${prevAmt!=null?`<td class="num">฿${fmt(prevAmt)}</td>`:''}<td class="num">฿${fmt(curAmt)}</td><td class="${diffClass}">${badge}</td><td class="num" style="color:${pct==null?'var(--muted)':pct>=0?'var(--up)':'var(--down)'}">${pct!=null?(pct>=0?'+':'')+pct.toFixed(1)+'%':'—'}</td></tr>`;
   }).join('');
 }
 
@@ -819,9 +1070,9 @@ const LOC_CAT_JUN2026 = {
 
 // ========== PIVOT BUILDER ==========
 const PIVOT_DIMS = [
-  {id:'location', label:'📍 Location'},
-  {id:'category', label:'📦 Category'},
-  {id:'month',    label:'📅 Month'}
+  {id:'location', label:'Location'},
+  {id:'category', label:'Category'},
+  {id:'month',    label:'Month'}
 ];
 const PIVOT_VALS = [
   {id:'amount', label:'฿ Amount'},
@@ -929,15 +1180,8 @@ function getPivotRowTotal(rowDim, rowKey, colKeys, colDim) {
 
 // Heatmap color interpolation
 function heatColor(ratio, alpha=0.55) {
-  const stops = [[248,250,252],[199,210,254],[129,140,248],[79,70,229]];
   const t = Math.max(0,Math.min(1,ratio));
-  const idx = Math.floor(t*3);
-  const frac = t*3-idx;
-  const a=stops[Math.min(idx,2)], b=stops[Math.min(idx+1,3)];
-  const r=Math.round(a[0]+(b[0]-a[0])*frac);
-  const g=Math.round(a[1]+(b[1]-a[1])*frac);
-  const bl=Math.round(a[2]+(b[2]-a[2])*frac);
-  return `rgba(${r},${g},${bl},${alpha})`;
+  return `rgba(var(--heat-rgb),${(0.04+0.5*t*(alpha/0.55)).toFixed(3)})`;
 }
 
 function renderPivot() {
@@ -980,7 +1224,7 @@ function renderPivot() {
   let html = '<thead><tr>';
   html += `<th class="row-header">${dimLabel(rowDim)}</th>`;
   colKeys.forEach(ck => { html += `<th>${ck.label}</th>`; });
-  if(showTotal) html += '<th style="background:#eef2ff;">รวมทั้งหมด</th>';
+  if(showTotal) html += '<th style="background:var(--accent-soft);">รวมทั้งหมด</th>';
   html += '</tr></thead><tbody>';
 
   // Grand total accumulators
@@ -991,18 +1235,18 @@ function renderPivot() {
   rowKeys.forEach((rk, ri) => {
     const rowTotal = getPivotRowTotal(rowDim, rk.key, colKeys, colDim);
     grandTotal += rowTotal;
-    const labelDisplay = rowDim==='category' ? `<span style="color:#9ca3af;font-size:.68rem;font-family:monospace;margin-right:5px;">${rk.code}</span>${rk.label}` : rk.label;
+    const labelDisplay = rowDim==='category' ? `<span style="color:var(--muted);font-size:.68rem;font-family:monospace;margin-right:5px;">${rk.code}</span>${rk.label}` : rk.label;
     const shortLabel = rk.label.length>45 ? rk.label.substring(0,45)+'…' : rk.label;
-    const displayLabel = rowDim==='category' ? `<span style="color:#9ca3af;font-size:.68rem;font-family:monospace;margin-right:5px;">${rk.code}</span>${shortLabel}` : shortLabel;
+    const displayLabel = rowDim==='category' ? `<span style="color:var(--muted);font-size:.68rem;font-family:monospace;margin-right:5px;">${rk.code}</span>${shortLabel}` : shortLabel;
     html += `<tr><td class="row-label" title="${rk.label}" onclick="openDrill('${rowDim}','${rk.key.replace(/'/g,"\\'")}','${rk.label.replace(/'/g,"\\'")}')">${displayLabel}</td>`;
     colKeys.forEach((ck, ci) => {
       const v = getPivotValue(rowDim, rk.key, colDim, ck.key);
-      const display = v==null ? '<span style="color:#d1d5db;">—</span>' : (pvState.val==='amount'?'฿':'')+fmt(v);
+      const display = v==null ? '<span style="color:var(--faint);">—</span>' : (pvState.val==='amount'?'฿':'')+fmt(v);
       const bg = (useHeat&&v!=null&&v>0) ? `background:${heatColor(v/maxVal)};` : '';
       const prevKey = ci>0?colKeys[ci-1].key:null;
       const prevV = prevKey?getPivotValue(rowDim,rk.key,colDim,prevKey):null;
       const diff = (showDiff&&prevV!=null&&v!=null) ? v-prevV : null;
-      const diffHtml = diff!=null ? `<div style="font-size:.65rem;color:${diff>=0?'#ef4444':'#10b981'};margin-top:1px;">${diff>=0?'▲':'▼'}${pvState.val==='amount'?'฿':''}${fmt(Math.abs(diff))}</div>` : '';
+      const diffHtml = diff!=null ? `<div style="font-size:.65rem;color:${diff>=0?'var(--up)':'var(--down)'};margin-top:1px;">${diff>=0?'▲':'▼'}${pvState.val==='amount'?'฿':''}${fmt(Math.abs(diff))}</div>` : '';
       if(v!=null) colTotals[ck.key]=(colTotals[ck.key]||0)+v;
       // Make cells drillable when row=location × col=month
       const canDrill = rowDim==='location' && colDim==='month' && v!=null;
@@ -1010,7 +1254,7 @@ function renderPivot() {
         const mk = MONTH_TO_KEY[ck.key]||ck.key;
         const rk_esc = rk.key.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
         const rl_esc = rk.label.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-        html += `<td class="cell-drillable" style="${bg}" onclick="openDrillCell('${rk_esc}','${mk}','${rl_esc}','${ck.label}')" title="🔍 คลิกดู SKU">${display}${diffHtml}</td>`;
+        html += `<td class="cell-drillable" style="${bg}" onclick="openDrillCell('${rk_esc}','${mk}','${rl_esc}','${ck.label}')" title="คลิกดู SKU">${display}${diffHtml}</td>`;
       } else {
         html += `<td style="${bg}">${display}${diffHtml}</td>`;
       }
@@ -1024,7 +1268,7 @@ function renderPivot() {
 
   // Grand total row — always shown
   if(rowKeys.length>0) {
-    html += '<tr class="total-row"><td class="row-label" style="cursor:default;">📊 Grand Total</td>';
+    html += '<tr class="total-row"><td class="row-label" style="cursor:default;">Grand Total</td>';
     colKeys.forEach(ck => { html += `<td>${pvState.val==='amount'?'฿':''}${fmt(colTotals[ck.key]||0)}</td>`; });
     if(showColTotal) html += `<td>${pvState.val==='amount'?'฿':''}${fmt(grandTotal)}</td>`;
     html += '</tr>';
@@ -1076,17 +1320,17 @@ function buildDrillContent(dim, key, label) {
   let statsHtml = `<div class="drill-stat-row">
     <div class="drill-stat"><div class="drill-stat-label">ล่าสุด</div><div class="drill-stat-val">${v==='amount'?'฿':''}${fmt(lastV)}</div></div>
     <div class="drill-stat"><div class="drill-stat-label">เฉลี่ย</div><div class="drill-stat-val">${v==='amount'?'฿':''}${fmt(total/Math.max(months.length,1))}</div></div>
-    <div class="drill-stat"><div class="drill-stat-label">${dim==='month'?'รวม':'เปลี่ยนแปลง'}</div><div class="drill-stat-val" style="color:${change>=0?'#ef4444':'#10b981'}">${dim==='month'?fmt(total):(change>=0?'▲':'▼')+Math.abs(change).toFixed(1)+'%'}</div></div>
+    <div class="drill-stat"><div class="drill-stat-label">${dim==='month'?'รวม':'เปลี่ยนแปลง'}</div><div class="drill-stat-val" style="color:${change>=0?'var(--up)':'var(--down)'}">${dim==='month'?fmt(total):(change>=0?'▲':'▼')+Math.abs(change).toFixed(1)+'%'}</div></div>
   </div>`;
   let tableHtml = `<table class="drill-table"><thead><tr><th>${dim==='month'?'คลัง':'เดือน'}</th><th>${vLabel}</th><th>Diff</th><th>%</th></tr></thead><tbody>`;
   months.forEach((m,i) => {
     const pct = i>0&&values[i-1]>0?(values[i]-values[i-1])/values[i-1]*100:null;
     const d = diffs[i];
-    const diffStr = d!=null ? `<span style="color:${d>=0?'#ef4444':'#10b981'}">${d>=0?'▲':'▼'}${fmt(Math.abs(d))}</span>` : '—';
-    const pctStr = pct!=null ? `<span style="color:${pct>=0?'#ef4444':'#10b981'}">${pct>=0?'+':''}${pct.toFixed(1)}%</span>` : '—';
+    const diffStr = d!=null ? `<span style="color:${d>=0?'var(--up)':'var(--down)'}">${d>=0?'▲':'▼'}${fmt(Math.abs(d))}</span>` : '—';
+    const pctStr = pct!=null ? `<span style="color:${pct>=0?'var(--up)':'var(--down)'}">${pct>=0?'+':''}${pct.toFixed(1)}%</span>` : '—';
     const barW = Math.round(values[i]/maxV*80);
     tableHtml += `<tr><td>${m.length>30?m.substring(0,30)+'…':m}</td>
-      <td><div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">${v==='amount'?'฿':''}${fmt(values[i])}<div style="width:${barW}px;height:6px;background:#c7d2fe;border-radius:3px;flex-shrink:0;"></div></div></td>
+      <td><div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">${v==='amount'?'฿':''}${fmt(values[i])}<div style="width:${barW}px;height:6px;background:var(--accent-soft);border-radius:3px;flex-shrink:0;"></div></div></td>
       <td>${diffStr}</td><td>${pctStr}</td></tr>`;
   });
   tableHtml += '</tbody></table>';
@@ -1110,7 +1354,7 @@ function renderDrillChart(dim, key) {
       if(md){labels.push(loc.location.substring(0,20));data.push(md[v]||0);}
     });
   }
-  drillChartInst = new Chart(canvas,{type:dim==='month'?'bar':'line',data:{labels,datasets:[{label:v==='amount'?'Bal Amount':'Bal QTY',data,borderColor:'#4f46e5',backgroundColor:dim==='month'?'#c7d2fe':'rgba(79,70,229,.1)',fill:dim!=='month',tension:0.4,pointRadius:4,borderWidth:2,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:vl=>(v==='amount'?'฿':'')+fmt(vl)}}}}});
+  drillChartInst = new Chart(canvas,{type:dim==='month'?'bar':'line',data:{labels,datasets:[{label:v==='amount'?'Bal Amount':'Bal QTY',data,borderColor:cssv('--accent'),backgroundColor:dim==='month'?`rgba(${cssv('--heat-rgb')},.45)`:`rgba(${cssv('--heat-rgb')},.12)`,fill:dim!=='month',tension:0.3,pointRadius:3,pointHoverRadius:6,borderWidth:2,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:vl=>(v==='amount'?'฿':'')+fmt(vl)}}}}});
 }
 
 // ========== SKU IMPORT & DRILL-DOWN ==========
@@ -1146,19 +1390,13 @@ const skuCache = {};
 async function fetchSKU(monthKey) {
   if(skuCache[monthKey]) return skuCache[monthKey];
   try {
-    const resp = await fetch(`sku/${monthKey}.json.gz`, {cache:'no-store'});
+    const resp = await fetch(skuUrl(monthKey));
     if(!resp.ok) return null;
     // Decompress gzip using DecompressionStream API
-    const ds = new DecompressionStream('gzip');
-    const decompressed = resp.body.pipeThrough(ds);
-    const reader = decompressed.getReader();
-    const chunks = [];
-    while(true) {
-      const {done, value} = await reader.read();
-      if(done) break;
-      chunks.push(value);
-    }
-    const text = await new Blob(chunks).text();
+    const buf = new Uint8Array(await resp.arrayBuffer());
+    let text;
+    if (buf[0]===0x1f && buf[1]===0x8b) text = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    else text = new TextDecoder().decode(buf);
     const data = JSON.parse(text);
     skuCache[monthKey] = data;
     return data;
@@ -1169,7 +1407,7 @@ function openDrillCell(locKey, monthKey, locLabel, monthLabel) {
   document.getElementById('drillOverlay').style.display = 'block';
   document.getElementById('drillPanel').style.display = 'flex';
   document.getElementById('drillTitle').textContent = locLabel + ' — ' + monthLabel;
-  document.getElementById('drillBody').innerHTML = '<div style="padding:40px;text-align:center;color:#9ca3af;">⏳ กำลังโหลด...</div>';
+  document.getElementById('drillBody').innerHTML = '<div style="padding:40px;text-align:center;color:var(--muted);">กำลังโหลด...</div>';
   if(drillChartInst){drillChartInst.destroy();drillChartInst=null;}
   skuSortState = {cell: 4, dir: -1}; // reset sort เมื่อเปิด panel ใหม่
   buildSKUContent(locKey, monthKey, locLabel, monthLabel).then(html=>{
@@ -1260,7 +1498,7 @@ async function buildSKUContent(locKey, monthKey, locLabel, monthLabel) {
 
   if(!monthData) {
     return `<div class="sku-nodata">
-      <div class="sku-nodata-icon">📂</div>
+      <div class="sku-nodata-icon"></div>
       <p>ไม่พบข้อมูล SKU สำหรับ <b>${KEY_TO_MONTH[monthKey]||monthKey}</b></p>
     </div>`;
   }
@@ -1270,7 +1508,7 @@ async function buildSKUContent(locKey, monthKey, locLabel, monthLabel) {
   const locData = monthData.filter(r => r[0] === locCode && r[1].slice(0,5) !== 'RM.AA');
 
   if(!locData.length) {
-    return `<div class="sku-nodata"><div class="sku-nodata-icon">🔍</div><p>ไม่พบข้อมูล SKU สำหรับคลัง <b>${locLabel}</b> ในเดือนนี้</p></div>`;
+    return `<div class="sku-nodata"><div class="sku-nodata-icon"></div><p>ไม่พบข้อมูล SKU สำหรับคลัง <b>${locLabel}</b> ในเดือนนี้</p></div>`;
   }
 
   // Group by 5-digit category prefix
@@ -1318,8 +1556,8 @@ async function buildSKUContent(locKey, monthKey, locLabel, monthLabel) {
           <thead><tr><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th style="text-align:center;">หน่วย</th><th>QTY</th><th>มูลค่ารวม</th></tr></thead>
           <tbody>${catInfo.items.sort((a,b)=>b[7]-a[7]).map(r=>`
             <tr>
-              <td title="${r[3]}">${r[3]}</td>
-              <td title="${r[4]}">${r[4]}</td>
+              <td title="${escH(r[3])}">${escH(r[3])}</td>
+              <td title="${escH(r[4])}">${escH(r[4])}</td>
               <td style="text-align:center;">${r[5]}</td>
               <td>${r[6].toLocaleString()}</td>
               <td>฿${fmtInt(r[7])}</td>
@@ -1339,7 +1577,7 @@ function initPivot() {
 }
 
 // ========== INIT ==========
-document.getElementById('upd').textContent = new Date().toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
+document.getElementById('upd').textContent = 'สิ้นเดือน ' + MONTHS[MONTHS.length-1];
 // Set active year button
 document.querySelectorAll('.year-btn').forEach(b => b.classList.toggle('active', b.dataset.year === (selectedYear || 'all')));
 // Sync active month state to selected year
@@ -1358,6 +1596,183 @@ renderCatMonthTabs();
 renderCatTable();
 initPivot();
 renderTop5Items();
+
+// ========== STOCK ON-HAND SEARCH ==========
+// Every item line of one month, all warehouses together. Filter by warehouse and
+// category, search by item code or name, sort, and export what is on screen.
+const CODE_TO_LOC = Object.fromEntries(Object.entries(LOC_NAME_TO_CODE).map(([n, c]) => [c, n]));
+const CAT_NAME = Object.fromEntries(CAT_DATA.map(c => [c.code, c.name.replace(' *ใหม่ Jun', '')]));
+const STOCK_PAGE = 300;
+const stock = { started: false, month: null, rows: [], view: [], sort: { key: 'amt', dir: -1 }, group: false, limit: STOCK_PAGE, timer: null };
+const fmtQty = n => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const locLabelOf = code => { const n = CODE_TO_LOC[code] || code; return n.startsWith(code) ? n : `${n} (${code})`; };
+
+async function initStock() {
+  if (stock.started) return;
+  stock.started = true;
+  stockMessage('กำลังตรวจสอบเดือนที่มีข้อมูล…');
+  // which months have an item-level file? (the newest month is always offered)
+  const keys = MONTHS.map(m => MONTH_TO_KEY[m]).reverse();
+  const ok = await Promise.all(keys.map(k => fetch(skuUrl(k), { method: 'HEAD' }).then(r => r.ok).catch(() => false)));
+  let avail = keys.filter((k, i) => ok[i]);
+  if (!avail.length) avail = [keys[0]];
+  document.getElementById('stockMonth').innerHTML = avail.map(k => `<option value="${k}">${KEY_TO_MONTH[k]}</option>`).join('');
+  loadStockMonth(avail[0]);
+}
+
+async function loadStockMonth(key) {
+  stock.month = key;
+  stock.rows = []; stock.view = [];
+  stockMessage('กำลังโหลดรายการสินค้า…');
+  renderStockStats();
+  const data = await fetchSKU(key);
+  if (stock.month !== key) return;               // a newer selection won the race
+  if (!data) { stockMessage(`ไม่พบข้อมูลรายการสินค้าของ ${KEY_TO_MONTH[key] || key}`); return; }
+  stock.rows = data.map(r => {
+    const code = r[3] || '', name = r[4] || '', cat = (r[1] || '').slice(0, 5);
+    return { loc: r[0], cat, catName: r[2] || '', code, name, unit: r[5] || '', qty: r[6] || 0, amt: r[7] || 0, hay: (code + ' ' + name).toLowerCase() };
+  });
+  // warehouse + category options, keeping the current choice when it still exists
+  const locSel = document.getElementById('stockLoc'), catSel = document.getElementById('stockCat');
+  const keepLoc = locSel.value, keepCat = catSel.value;
+  const locCount = {}, catCount = {}, catFallback = {};
+  stock.rows.forEach(r => { locCount[r.loc] = (locCount[r.loc] || 0) + 1; catCount[r.cat] = (catCount[r.cat] || 0) + 1; if (!catFallback[r.cat]) catFallback[r.cat] = r.catName; });
+  const locOrder = LOC_DATA.map(d => LOC_NAME_TO_CODE[d.location]).filter(c => locCount[c]);
+  Object.keys(locCount).forEach(c => { if (!locOrder.includes(c)) locOrder.push(c); });
+  locSel.innerHTML = `<option value="">ทุกคลัง (${locOrder.length})</option>` + locOrder.map(c => `<option value="${escH(c)}">${escH(locLabelOf(c))} · ${locCount[c].toLocaleString('en-US')}</option>`).join('');
+  catSel.innerHTML = `<option value="">ทุกประเภท (${Object.keys(catCount).length})</option>` + Object.keys(catCount).sort().map(c => `<option value="${escH(c)}">${escH(c)} — ${escH(CAT_NAME[c] || catFallback[c] || c)} · ${catCount[c].toLocaleString('en-US')}</option>`).join('');
+  if ([...locSel.options].some(o => o.value === keepLoc)) locSel.value = keepLoc;
+  if ([...catSel.options].some(o => o.value === keepCat)) catSel.value = keepCat;
+  document.getElementById('stockAsOf').textContent = `รวมทุกคลัง · ข้อมูล ณ สิ้นเดือน ${KEY_TO_MONTH[key] || key}`;
+  applyStockFilter();
+}
+
+function stockInput() { clearTimeout(stock.timer); stock.timer = setTimeout(applyStockFilter, 140); }
+function stockSetGroup(on) {
+  stock.group = on;
+  document.getElementById('stockViewFlat').setAttribute('aria-pressed', !on);
+  document.getElementById('stockViewGroup').setAttribute('aria-pressed', on);
+  if (stock.sort.key === 'loc' || stock.sort.key === 'nloc') stock.sort = { key: 'amt', dir: -1 };
+  applyStockFilter();
+}
+function stockSort(key) {
+  const numeric = key === 'qty' || key === 'amt' || key === 'nloc';
+  stock.sort = stock.sort.key === key ? { key, dir: -stock.sort.dir } : { key, dir: numeric ? -1 : 1 };
+  applyStockFilter(true);
+}
+function stockReset() {
+  document.getElementById('stockSearch').value = '';
+  document.getElementById('stockLoc').value = '';
+  document.getElementById('stockCat').value = '';
+  applyStockFilter();
+  document.getElementById('stockSearch').focus();
+}
+function stockMore() { stock.limit += STOCK_PAGE; renderStockTable(); }
+
+function applyStockFilter(keepLimit) {
+  if (!stock.rows.length) return;
+  const terms = document.getElementById('stockSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const loc = document.getElementById('stockLoc').value, cat = document.getElementById('stockCat').value;
+  let rows = stock.rows.filter(r => (!loc || r.loc === loc) && (!cat || r.cat === cat) && terms.every(t => r.hay.includes(t)));
+  if (stock.group) {
+    const byCode = new Map();
+    rows.forEach(r => {
+      const k = r.code || ('\u0000' + r.cat + '|' + r.name);
+      let g = byCode.get(k);
+      if (!g) { g = { code: r.code, name: r.name, cat: r.cat, catName: r.catName, unit: r.unit, qty: 0, amt: 0, locs: [] }; byCode.set(k, g); }
+      g.qty += r.qty; g.amt += r.amt;
+      if (!g.locs.includes(r.loc)) g.locs.push(r.loc);
+      if (g.unit !== r.unit) g.unit = 'หลายหน่วย';
+    });
+    rows = [...byCode.values()];
+    rows.forEach(g => { g.nloc = g.locs.length; });
+  }
+  const { key, dir } = stock.sort;
+  const num = key === 'qty' || key === 'amt' || key === 'nloc';
+  const str = v => v === '' || v == null ? '\uffff' : String(v);        // blanks sort last
+  rows.sort((a, b) => (num ? (a[key] - b[key]) : str(a[key]).localeCompare(str(b[key]), 'th')) * dir || b.amt - a.amt);
+  stock.view = rows;
+  if (!keepLimit) stock.limit = STOCK_PAGE;
+  renderStockStats();
+  renderStockTable();
+}
+
+function renderStockStats() {
+  const v = stock.view;
+  const codes = new Set(v.map(r => r.code || r.name)).size;
+  const amt = v.reduce((s, r) => s + r.amt, 0), qty = v.reduce((s, r) => s + r.qty, 0);
+  const units = new Set(v.map(r => r.unit));
+  const whs = new Set(); v.forEach(r => (r.locs || [r.loc]).forEach(l => whs.add(l)));
+  const cell = (label, val, sub) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-val">${val}</div><div class="stat-sub">${sub || '&nbsp;'}</div></div>`;
+  document.getElementById('stockStats').innerHTML =
+    cell('มูลค่ารวม', v.length ? '฿' + fmtInt(amt) : '—', v.length ? `จาก ${whs.size} คลัง` : '') +
+    cell('รหัสสินค้า', v.length ? codes.toLocaleString('en-US') : '—', v.length && !stock.group ? `${v.length.toLocaleString('en-US')} รายการ (รหัส × คลัง)` : '') +
+    cell('จำนวนรวม', v.length && units.size === 1 ? fmtQty(qty) : '—', !v.length ? '' : units.size === 1 ? escH([...units][0] || 'ไม่ระบุหน่วย') : 'หลายหน่วย จึงไม่รวมยอด');
+}
+
+function stockMessage(text) {
+  document.getElementById('stockHead').innerHTML = '';
+  document.getElementById('stockBody').innerHTML = `<tr class="stock-empty"><td>${escH(text)}</td></tr>`;
+  document.getElementById('stockFoot').innerHTML = '';
+}
+
+function renderStockTable() {
+  const g = stock.group, v = stock.view;
+  const cols = g
+    ? [['code', 'รหัสสินค้า'], ['name', 'ชื่อสินค้า'], ['cat', 'ประเภท'], ['nloc', 'คลังที่มี', 1], ['unit', 'หน่วย'], ['qty', 'QTY', 1], ['amt', 'มูลค่า (฿)', 1]]
+    : [['code', 'รหัสสินค้า'], ['name', 'ชื่อสินค้า'], ['loc', 'คลัง'], ['cat', 'ประเภท'], ['unit', 'หน่วย'], ['qty', 'QTY', 1], ['amt', 'มูลค่า (฿)', 1]];
+  document.getElementById('stockHead').innerHTML = '<tr>' + cols.map(([k, label, num]) => {
+    const on = stock.sort.key === k;
+    return `<th class="${num ? 'num' : ''}" aria-sort="${on ? (stock.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${on ? ' on' : ''}" onclick="stockSort('${k}')">${label}<span aria-hidden="true">${on ? (stock.sort.dir > 0 ? '▲' : '▼') : '↕'}</span></button></th>`;
+  }).join('') + '</tr>';
+  if (!v.length) {
+    document.getElementById('stockBody').innerHTML = `<tr class="stock-empty"><td colspan="${cols.length}">ไม่พบรายการที่ตรงกับเงื่อนไข ลองลบคำค้นหรือเปลี่ยนตัวกรอง</td></tr>`;
+    document.getElementById('stockFoot').innerHTML = '';
+    return;
+  }
+  const catCell = r => `<td><span class="code-tag" title="${escH(CAT_NAME[r.cat] || r.catName)}">${escH(r.cat)}</span></td>`;
+  document.getElementById('stockBody').innerHTML = v.slice(0, stock.limit).map(r => {
+    const head = `<td class="s-code">${r.code ? escH(r.code) : '<span class="s-none">ไม่มีรหัส</span>'}</td><td class="s-name">${escH(r.name) || '<span class="s-none">ไม่มีชื่อ</span>'}</td>`;
+    const tail = `<td>${escH(r.unit)}</td><td class="num">${fmtQty(r.qty)}</td><td class="num${r.amt < 0 ? ' neg' : ''}">${fmtInt(r.amt)}</td>`;
+    if (g) {
+      const shown = r.locs.slice(0, 3).join(', ') + (r.locs.length > 3 ? ` +${r.locs.length - 3}` : '');
+      return `<tr>${head}${catCell(r)}<td class="num s-locs" title="${escH(r.locs.map(locLabelOf).join('\n'))}"><b>${r.nloc}</b> <span>${escH(shown)}</span></td>${tail}</tr>`;
+    }
+    return `<tr>${head}<td class="s-loc" title="${escH(r.loc)}">${escH(CODE_TO_LOC[r.loc] || r.loc)}</td>${catCell(r)}${tail}</tr>`;
+  }).join('');
+  const shown = Math.min(stock.limit, v.length);
+  document.getElementById('stockFoot').innerHTML =
+    `<span>แสดง ${shown.toLocaleString('en-US')} จาก ${v.length.toLocaleString('en-US')} ${g ? 'รหัส' : 'รายการ'}</span>` +
+    (shown < v.length ? `<button type="button" class="more-btn" onclick="stockMore()">แสดงเพิ่มอีก ${Math.min(STOCK_PAGE, v.length - shown).toLocaleString('en-US')}</button>` : '');
+}
+
+function exportStock() {
+  if (!stock.view.length || !window.XLSX) return;
+  const g = stock.group;
+  const rows = [g ? ['รหัสสินค้า', 'ชื่อสินค้า', 'ประเภท', 'จำนวนคลัง', 'คลังที่มี', 'หน่วย', 'QTY', 'มูลค่า (บาท)']
+                  : ['รหัสสินค้า', 'ชื่อสินค้า', 'รหัสคลัง', 'คลัง', 'ประเภท', 'หน่วย', 'QTY', 'มูลค่า (บาท)']];
+  stock.view.forEach(r => rows.push(g ? [r.code, r.name, r.cat, r.nloc, r.locs.join(', '), r.unit, r.qty, r.amt]
+                                      : [r.code, r.name, r.loc, CODE_TO_LOC[r.loc] || r.loc, r.cat, r.unit, r.qty, r.amt]));
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 24 }, { wch: 52 }, { wch: 12 }, { wch: 34 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Stock on-hand');
+  XLSX.writeFile(wb, `StockOnhand_${stock.month}.xlsx`);
+}
+
+// re-colour charts when the theme flips
+function rethemeCharts() {
+  applyChartTheme();
+  if(amtChart){amtChart.destroy();amtChart=null;} if(qtyChart){qtyChart.destroy();qtyChart=null;}
+  renderOverviewCharts(); renderLocChart();
+  if (currentMainTab==='cat') renderCatCharts();
+}
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rethemeCharts); } catch(e) {}
+new MutationObserver(rethemeCharts).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+// each tab is a bookmarkable #hash
+const HASH_TAB = {location:'loc', category:'cat', pivot:'pivot', stock:'stock'};
+function syncTabFromHash() { const t = HASH_TAB[location.hash.slice(1)]; if (t && t !== currentMainTab) switchMainTab(t); }
+window.addEventListener('hashchange', syncTabFromHash);
+syncTabFromHash();
 </script>
 </body>
 </html>
